@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060d18" />
+  <title>EgingPro La Maddalena</title>
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22id%22%3A%22./%22%2C%22name%22%3A%22EgingPro%20La%20Maddalena%22%2C%22short_name%22%3A%22EgingPro%22%2C%22start_url%22%3A%22./%22%2C%22scope%22%3A%22./%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23060d18%22%2C%22theme_color%22%3A%22%23060d18%22%2C%22orientation%22%3A%22portrait%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage/svg%2Bxml%2C%253Csvg%2520xmlns%253D%2522http%253A//www.w3.org/2000/svg%2522%2520viewBox%253D%25220%25200%2520192%2520192%2522%253E%253Crect%2520width%253D%2522192%2522%2520height%253D%2522192%2522%2520rx%253D%252242%2522%2520fill%253D%2522%2523060d18%2522/%253E%253Ctext%2520x%253D%252296%2522%2520y%253D%2522124%2522%2520font-size%253D%252296%2522%2520text-anchor%253D%2522middle%2522%253E%25F0%259F%25A6%2591%253C/text%253E%253C/svg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image/svg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23060d18%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2243%22%20font-size%3D%2234%22%20text-anchor%3D%22middle%22%3E%F0%9F%A6%91%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: #060d18; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .leaflet-container { background: #071324 !important; }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060d18;color:#38bdf8;font-weight:700;padding:20px;text-align:center;">
+      Avvio EgingPro La Maddalena...
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', function (ev) {
+      var root = document.getElementById('root');
+      if (root && !root.dataset.mounted) {
+        root.innerHTML = '<div style="padding:16px;margin:12px;border-radius:14px;background:#450a0a;border:1px solid #f43f5e;color:#ffe4e6;font-size:12px;">' +
+          '<div style="font-weight:700;font-size:14px;margin-bottom:6px;">Errore di avvio script</div>' +
+          '<pre style="white-space:pre-wrap;word-break:break-word;">' + String(ev.message || 'Errore sconosciuto') + '</pre>' +
+          '<button onclick="location.reload()" style="margin-top:10px;padding:6px 12px;border-radius:8px;background:#f43f5e;color:#fff;font-weight:700;border:none;">Ricarica</button>' +
+          '</div>';
+      }
+    });
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        try {
+          var swCode = [
+            "var CACHE_NAME = 'egingpro-tiiny-v2';",
+            "self.addEventListener('install', function(e) { e.waitUntil(caches.open(CACHE_NAME).then(function(c) { return c.addAll(['./']).catch(function(){}); }).then(function() { return self.skipWaiting(); })); });",
+            "self.addEventListener('activate', function(e) { e.waitUntil(self.clients.claim()); });",
+            "self.addEventListener('fetch', function(e) { if (e.request.method !== 'GET') return; e.respondWith(fetch(e.request).then(function(res) { var copy = res.clone(); caches.open(CACHE_NAME).then(function(c) { c.put(e.request, copy).catch(function(){}); }); return res; }).catch(function() { return caches.match(e.request).then(function(hit) { return hit || caches.match('./'); }); })); });"
+          ].join("\n");
+          var blob = new Blob([swCode], { type: 'application/javascript' });
+          var swUrl = URL.createObjectURL(blob);
+          navigator.serviceWorker.register(swUrl, { scope: './' }).catch(function () {});
+        } catch (e) {}
+      });
+    }
+  </script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { err: null };
+      }
+      static getDerivedStateFromError(error) {
+        return { err: error };
+      }
+      render() {
+        if (this.state.err) {
+          return (
+            <div className="p-4 m-3 rounded-2xl bg-rose-950/90 border border-rose-500/50 text-rose-100 text-xs">
+              <div className="font-bold text-sm mb-1">Errore rilevato</div>
+              <pre className="whitespace-pre-wrap break-all">{String(this.state.err?.message || this.state.err)}</pre>
+              <button type="button" onClick={() => location.reload()} className="mt-3 px-3 py-1.5 rounded-lg bg-rose-500 text-white font-bold">Ricarica</button>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    const BRIDGE_CENTER = [41.2175, 9.4435];
+    const INITIAL_ZOOM = 13;
+
+    const SPOTS = [
+      { id: 'cala-gavetta', name: 'Cala Gavetta', lat: 41.2117, lng: 9.4083, shelterDir: [315, 65], depth: '3-8m', bottom: 'Misto sabbia/posidonia e banchina', notes: 'Ottimo con Maestrale e Tramontana. Lampioni sul porto.' },
+      { id: 'punta-tegge', name: 'Punta Tegge', lat: 41.2118, lng: 9.3815, shelterDir: [20, 125], depth: '5-16m', bottom: 'Granito e posidonia', notes: 'Corrente delle Bocche. Ottimo in scaduta.' },
+      { id: 'nido-aquila', name: "Nido d'Aquila", lat: 41.2133, lng: 9.3808, shelterDir: [45, 160], depth: '4-14m', bottom: 'Scogliera granitica', notes: 'Riparato da Levante/Scirocco. Ottimo al tramonto.' },
+      { id: 'villaggio-piras', name: 'Villaggio Piras', lat: 41.2386, lng: 9.4327, shelterDir: [180, 305], depth: '4-12m', bottom: 'Roccia e posidonia', notes: 'Perfetto con Libeccio, Ponente e Ostro.' },
+      { id: 'porto-massimo', name: 'Porto Massimo', lat: 41.2567, lng: 9.4263, shelterDir: [190, 315], depth: '3-10m', bottom: 'Diga, sabbia e massi', notes: 'Ridosso ottimo da Sud e Ovest.' },
+      { id: 'passo-moneta', name: 'Passo Moneta', lat: 41.2158, lng: 9.4425, shelterDir: [330, 110], depth: '2-7m', bottom: 'Canale con forte corrente', notes: 'Sfrutta i cambi di marea.' },
+      { id: 'cala-bacca', name: 'Cala Bacca', lat: 41.1906, lng: 9.4436, shelterDir: [210, 340], depth: '4-13m', bottom: 'Scoglio basso e sabbia', notes: 'Riparato da Maestrale e Ponente.' },
+      { id: 'porto-palma', name: 'Porto Palma', lat: 41.1837, lng: 9.4500, shelterDir: [250, 75], depth: '3-11m', bottom: 'Baia con posidonia', notes: 'Ridosso con Tramontana e Maestrale.' }
+    ];
+
+    const COMPASS_8 = [
+      { label: 'N', deg: 0 },
+      { label: 'NE', deg: 45 },
+      { label: 'E', deg: 90 },
+      { label: 'SE', deg: 135 },
+      { label: 'S', deg: 180 },
+      { label: 'SO', deg: 225 },
+      { label: 'O', deg: 270 },
+      { label: 'NO', deg: 315 }
+    ];
+
+    const MODELS = [
+      { id: 'best_match', label: 'Auto HD' },
+      { id: 'icon_seamless', label: 'ICON EU' },
+      { id: 'ecmwf_ifs025', label: 'ECMWF' },
+      { id: 'meteofrance_seamless', label: 'AROME' }
+    ];
+
+    const ISOBATHS = [
+      { depth: '-5m', color: 'rgba(56,189,248,0.6)', coords: [[41.209,9.392],[41.208,9.406],[41.211,9.418],[41.216,9.435],[41.224,9.447],[41.236,9.446],[41.247,9.438],[41.251,9.418],[41.245,9.394],[41.228,9.378],[41.214,9.380]] },
+      { depth: '-10m', color: 'rgba(14,165,233,0.55)', coords: [[41.204,9.386],[41.203,9.408],[41.207,9.426],[41.213,9.443],[41.224,9.454],[41.240,9.453],[41.253,9.441],[41.257,9.416],[41.250,9.386],[41.231,9.370],[41.211,9.373]] },
+      { depth: '-20m', color: 'rgba(2,132,199,0.5)', coords: [[41.196,9.375],[41.195,9.410],[41.200,9.436],[41.208,9.456],[41.224,9.466],[41.245,9.464],[41.261,9.446],[41.265,9.412],[41.257,9.375],[41.234,9.358],[41.206,9.362]] },
+      { depth: '-30m', color: 'rgba(3,105,161,0.48)', coords: [[41.186,9.362],[41.185,9.412],[41.192,9.448],[41.204,9.470],[41.225,9.480],[41.252,9.476],[41.270,9.452],[41.274,9.408],[41.264,9.362],[41.236,9.344],[41.198,9.350]] }
+    ];
+
+    const FALLBACK_COASTS = [
+      [[41.2115,9.4060],[41.2102,9.4005],[41.2118,9.3935],[41.2138,9.3832],[41.2185,9.3815],[41.2248,9.3821],[41.2315,9.3865],[41.2385,9.3932],[41.2455,9.4025],[41.2485,9.4135],[41.2462,9.4225],[41.2422,9.4235],[41.2448,9.4392],[41.2380,9.4428],[41.2310,9.4405],[41.2275,9.4425],[41.2215,9.4455],[41.2175,9.4445],[41.2142,9.4365],[41.2125,9.4240],[41.2115,9.4060]],
+      [[41.2225,9.4535],[41.2310,9.4595],[41.2355,9.4685],[41.2280,9.4765],[41.2165,9.4795],[41.2040,9.4760],[41.1922,9.4685],[41.1825,9.4620],[41.1840,9.4525],[41.1922,9.4545],[41.2015,9.4485],[41.2120,9.4475],[41.2185,9.4495],[41.2225,9.4535]]
+    ];
+
+    const EGI_CATALOG = [
+      {
+        id: 'twilight-k',
+        model: 'Yamashita Egi-OH K #3.0 (Basic)',
+        example: 'Es. Egi-OH K 005 Twilight / 006 Gungeki',
+        colors: ['#f97316', '#ec4899', '#6366f1'],
+        sink: '3.0s/m · 15g',
+        bestFor: 'Alba/tramonto, acqua velata o corrente moderata'
+      },
+      {
+        id: 'neon-bright',
+        model: 'Yamashita Egi-OH K Neon Bright #3.0',
+        example: 'Es. Neon Bright 066 Bullish / 070 Spark Olive',
+        colors: ['#ef4444', '#f59e0b', '#10b981'],
+        sink: '3.0s/m · 15g',
+        bestFor: 'Luce radente, mare mosso o acqua leggermente torbida'
+      },
+      {
+        id: 'live-shallow',
+        model: 'Yamashita Egi-OH Live #2.5',
+        example: 'Es. Egi-OH Live 025 Oraia / Natural Aji',
+        colors: ['#38bdf8', '#94a3b8', '#e2e8f0'],
+        sink: '3.75s/m · 10g',
+        bestFor: 'Bassa profondita, acqua limpida e brezza leggera'
+      },
+      {
+        id: 'cometa-glow',
+        model: 'Jatsui Cometa Glow #3.0',
+        example: 'Es. Cometa Full Glow / Pink Zebra',
+        colors: ['#a3e635', '#f472b6', '#f8fafc'],
+        sink: '2.6s/m · 16g',
+        bestFor: 'Notte fonda, fondali profondi o vento sostenuto'
+      }
+    ];
+
+    function degToCompass(deg) {
+      const d = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+      return d[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+    }
+    function degToOctant(deg) {
+      return COMPASS_8[Math.round((((deg % 360) + 360) % 360) / 45) % 8].label;
+    }
+    function angleDiff(a, b) {
+      const diff = Math.abs(a - b) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    }
+    function inRange(ang, s, e) {
+      const a = ((ang % 360) + 360) % 360;
+      const st = ((s % 360) + 360) % 360;
+      const en = ((e % 360) + 360) % 360;
+      return st <= en ? (a >= st && a <= en) : (a >= st || a <= en);
+    }
+    function evalShelter(dir, kn, spot) {
+      if (spot && Array.isArray(spot.shelteredOctants)) {
+        const oct = degToOctant(dir);
+        if (kn < 5 || spot.shelteredOctants.includes(oct)) {
+          return { code: 'RID', label: 'A Ridosso', color: '#10b981', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+        }
+        return { code: 'ESP', label: 'Esposta', color: '#f43f5e', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
+      }
+      if (kn < 5) return { code: 'RID', label: 'A Ridosso', color: '#10b981', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+      const [s, e] = spot.shelterDir;
+      if (inRange(dir, s, e)) return { code: 'RID', label: 'A Ridosso', color: '#10b981', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+      if (Math.min(angleDiff(dir, s), angleDiff(dir, e)) <= 32 && kn <= 15) {
+        return { code: 'TRV', label: 'Traverso', color: '#38bdf8', cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40' };
+      }
+      return { code: 'ESP', label: 'Esposta', color: '#f43f5e', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
+    }
+    function iconWeather(code, isNight) {
+      if (code === 0) return isNight ? '🌙' : '☀️';
+      if (code <= 3) return '⛅';
+      if (code >= 51 && code <= 67) return '🌧️';
+      if (code >= 80) return '🌦️';
+      return '🌤️';
+    }
+    function getRomeNowParts() {
+      const fmt = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Rome',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      });
+      const str = fmt.format(new Date()).replace(' ', 'T');
+      return { isoHour: str.slice(0, 13) + ':00', dateStr: str.slice(0, 10), hourNum: parseInt(str.slice(11, 13), 10) || 0 };
+    }
+    function getRomeNowIdx(times) {
+      if (!times || !times.length) return 0;
+      const nowPrefix = getRomeNowParts().isoHour.slice(0, 13);
+      const i = times.findIndex(t => String(t).slice(0, 13) === nowPrefix);
+      return i >= 0 ? i : 0;
+    }
+    function windColorForKn(kn) {
+      if (kn >= 20) return '#f43f5e';
+      if (kn >= 15) return '#fb923c';
+      if (kn >= 10) return '#facc15';
+      if (kn >= 6) return '#38bdf8';
+      return '#10b981';
+    }
+
+    function buildFallbackHours(spotLat, spotLng) {
+      const now = getRomeNowParts();
+      const base = new Date(now.isoHour + ':00+01:00').getTime();
+      const list = [];
+      for (let i = 0; i < 36; i++) {
+        const dt = new Date(base + i * 3600000);
+        const romeStr = dt.toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).replace(' ', 'T');
+        const hNum = parseInt(romeStr.slice(11, 13), 10) || 0;
+        const isDay = hNum >= 7 && hNum <= 17 ? 1 : 0;
+        const wind = Math.max(4, Math.round(10 + Math.sin(i * 0.35 + spotLat) * 5 + (i % 3)));
+        const gust = wind + 5;
+        const dir = Math.round((305 + Math.cos(i * 0.25 + spotLng) * 28 + 360) % 360);
+        const rainProb = (i === 5 || i === 6) ? 35 : 0;
+        const rainMm = (i === 5 || i === 6) ? 0.4 : 0;
+        list.push({
+          time: romeStr.slice(0, 16),
+          hour: romeStr.slice(11, 16),
+          day: dt.toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', weekday: 'short', day: '2-digit' }),
+          code: rainProb > 0 ? 51 : (isDay ? 2 : 1),
+          rainProb,
+          rainMm,
+          wind,
+          gust,
+          dir,
+          isDay,
+          wave: Number((0.4 + Math.abs(Math.sin(i * 0.3)) * 0.45).toFixed(1)),
+          curr: Number((0.25 + Math.abs(Math.cos(i * 0.4)) * 0.35).toFixed(2)),
+          currDir: (dir + 90) % 360,
+          sst: 17.6
+        });
+      }
+      return list;
+    }
+
+    function EgiIllustration({ colors, accent }) {
+      const [c1 = '#f97316', c2 = '#ec4899', c3 = '#6366f1'] = colors || [];
+      return (
+        <svg viewBox="0 0 132 42" className="w-28 h-9 shrink-0 rounded-lg bg-slate-950/90 border border-slate-800 px-1">
+          <defs>
+            <linearGradient id={`egiGrad-${accent}`} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor={c1} />
+              <stop offset="55%" stopColor={c2} />
+              <stop offset="100%" stopColor={c3} />
+            </linearGradient>
+          </defs>
+          <polygon points="18,24 26,28 24,33 16,29" fill="#94a3b8" stroke="#cbd5e1" strokeWidth="0.7" />
+          <path d="M 22 21 Q 52 10 92 18 L 103 21 L 92 25 Q 52 29 22 21 Z" fill={`url(#egiGrad-${accent})`} stroke="#f8fafc" strokeWidth="0.7" />
+          <path d="M 74 17 Q 86 8 98 18 Z" fill={c2} opacity="0.85" />
+          <path d="M 74 25 Q 86 34 98 24 Z" fill={c2} opacity="0.85" />
+          <circle cx="31" cy="20" r="3.4" fill="#0f172a" stroke="#f8fafc" strokeWidth="0.9" />
+          <circle cx="31.5" cy="20" r="1.4" fill="#38bdf8" />
+          <path d="M 103 21 L 116 21" stroke="#e2e8f0" strokeWidth="1.4" />
+          <path d="M 111 21 C 117 14, 122 16, 118 21 C 122 26, 117 28, 111 21" fill="none" stroke="#f8fafc" strokeWidth="1.2" />
+          <circle cx="119" cy="17" r="1.1" fill="#f43f5e" />
+          <circle cx="119" cy="25" r="1.1" fill="#f43f5e" />
+        </svg>
+      );
+    }
+
+    function MoonPhaseDisc({ ratio, illum }) {
+      const r = 13;
+      const cx = 16;
+      const cy = 16;
+      const phase = ((ratio % 1) + 1) % 1;
+      const waxing = phase <= 0.5;
+      const k = Math.cos(2 * Math.PI * phase);
+      const rx = Math.max(0.4, Math.abs(k) * r);
+      const sweepOuter = waxing ? 1 : 0;
+      const sweepInner = waxing ? (k >= 0 ? 0 : 1) : (k >= 0 ? 1 : 0);
+      const d = `M ${cx} ${cy - r} A ${r} ${r} 0 0 ${sweepOuter} ${cx} ${cy + r} A ${rx} ${r} 0 0 ${sweepInner} ${cx} ${cy - r} Z`;
+
+      return (
+        <div className="flex items-center gap-1.5 bg-slate-950/90 border border-slate-800 rounded-xl px-2 py-1">
+          <svg viewBox="0 0 32 32" className="w-7 h-7 shrink-0">
+            <circle cx={cx} cy={cy} r={r} fill="#1e293b" stroke="#475569" strokeWidth="1" />
+            <path d={d} fill="#fef08a" />
+          </svg>
+          <div className="leading-tight">
+            <div className="text-[11px] font-bold text-amber-200">{illum}%</div>
+            <div className="text-[9px] text-slate-400">Fase lunare</div>
+          </div>
+        </div>
+      );
+    }
+
+    function buildDynamicEgis(cur, spot, shelter) {
+      const hNum = parseInt((cur.hour || '19:00').slice(0, 2), 10);
+      const isTwilight = (hNum >= 6 && hNum <= 8) || (hNum >= 17 && hNum <= 20);
+      const roughSea = cur.wind >= 15 || cur.wave >= 0.85 || cur.curr >= 0.65;
+      const calmClear = cur.wind <= 7 && cur.wave < 0.45 && cur.isDay;
+
+      return EGI_CATALOG.map((item, idx) => {
+        let sizeTag = '#3.0';
+        let reason = '';
+        let score = 50 - idx * 5;
+
+        if (item.id === 'twilight-k') {
+          sizeTag = cur.wind >= 15 ? '#3.5' : '#3.0';
+          if (isTwilight) score += 28;
+          if (cur.curr >= 0.4) score += 12;
+          reason = `${spot.name} (${cur.hour}): bilanciamento stabile con ${cur.wind} kn e corrente ${cur.curr} kn; ideale in penombra e cambi di flusso.`;
+        } else if (item.id === 'neon-bright') {
+          sizeTag = cur.wind >= 16 ? '#3.5' : '#3.0';
+          if (roughSea) score += 30;
+          if (shelter.code === 'ESP') score += 12;
+          reason = `Con vento ${cur.wind} kn ${degToCompass(cur.dir)} e onda ${cur.wave}m (${shelter.label}), il profilo UV/alta visibilita resta leggibile nell'acqua mossa.`;
+        } else if (item.id === 'live-shallow') {
+          sizeTag = cur.wind >= 12 ? '#3.0' : '#2.5';
+          if (calmClear) score += 32;
+          if (String(spot.depth || '').includes('2-') || String(spot.depth || '').includes('3-')) score += 10;
+          reason = `Su fondali ${spot.depth} con ${cur.wind} kn e onda ${cur.wave}m, la discesa piu lenta evita spaventi su acqua calma e limpida.`;
+        } else {
+          sizeTag = cur.wind >= 18 ? '#3.5' : '#3.0';
+          if (!cur.isDay && !isTwilight) score += 28;
+          if (cur.wind >= 16) score += 14;
+          reason = `A ${cur.hour} con vento ${cur.wind} kn (raffiche ${cur.gust} kn), la livrea Glow tiene bene la traiettoria e si individua al buio o in profondita.`;
+        }
+
+        return { ...item, sizeTag, reason, score };
+      }).sort((a, b) => b.score - a.score);
+    }
+
+    function calcTideSolunar(isoStr) {
+      const safeIso = (isoStr && isoStr.length >= 16) ? isoStr.slice(0, 16) : (getRomeNowParts().isoHour.slice(0, 16));
+      const dt = new Date(safeIso + ':00+01:00');
+      const days = (dt.getTime() - new Date('2026-01-18T19:52:00Z').getTime()) / 86400000;
+      const ratio = (((days % 29.530588) + 29.530588) % 29.530588) / 29.530588;
+      const illum = Math.round((1 - Math.cos(2 * Math.PI * ratio)) * 50);
+
+      let phaseName = 'Luna Nuova';
+      let phaseEmoji = '🌑';
+      if (ratio >= 0.03 && ratio < 0.22) { phaseName = 'Luna Crescente'; phaseEmoji = '🌒'; }
+      else if (ratio >= 0.22 && ratio < 0.28) { phaseName = 'Primo Quarto'; phaseEmoji = '🌓'; }
+      else if (ratio >= 0.28 && ratio < 0.47) { phaseName = 'Gibbosa Crescente'; phaseEmoji = '🌔'; }
+      else if (ratio >= 0.47 && ratio < 0.53) { phaseName = 'Luna Piena'; phaseEmoji = '🌕'; }
+      else if (ratio >= 0.53 && ratio < 0.72) { phaseName = 'Gibbosa Calante'; phaseEmoji = '🌖'; }
+      else if (ratio >= 0.72 && ratio < 0.78) { phaseName = 'Ultimo Quarto'; phaseEmoji = '🌗'; }
+      else if (ratio >= 0.78 && ratio < 0.97) { phaseName = 'Luna Calante'; phaseEmoji = '🌘'; }
+
+      const offset = (ratio * 24) % 24;
+      const base = new Date(safeIso.slice(0, 10) + 'T00:00:00+01:00').getTime();
+      const series = [];
+      const highTimes = [];
+      const lowTimes = [];
+      const solunarWindows = [];
+
+      for (let h = 0; h <= 24; h++) {
+        const hrs = (base + h * 3600000) / 3600000;
+        const val = Math.cos((2 * Math.PI * (hrs - offset)) / 12.42) * 0.18
+                    + Math.cos((2 * Math.PI * (hrs - offset * 0.5)) / 24.84) * 0.05;
+        const cm = Math.round(28 + val * 95);
+        const ang = (h - offset + 24) % 24;
+        const isMajor = Math.abs(ang) <= 1.2 || Math.abs(ang - 24) <= 1.2 || Math.abs(ang - 12.4) <= 1.2;
+        const isMinor = Math.abs(ang - 6.2) <= 0.9 || Math.abs(ang - 18.6) <= 0.9;
+        series.push({ h, val, cm, isMajor, isMinor });
+      }
+
+      for (let i = 1; i < 24; i++) {
+        if (series[i].val >= series[i - 1].val && series[i].val > series[i + 1].val) {
+          highTimes.push(String(i).padStart(2, '0') + ':00');
+        }
+        if (series[i].val <= series[i - 1].val && series[i].val < series[i + 1].val) {
+          lowTimes.push(String(i).padStart(2, '0') + ':00');
+        }
+      }
+
+      const majorHours = series.filter(p => p.isMajor && p.h < 24).map(p => p.h);
+      if (majorHours.length) {
+        solunarWindows.push(`Maggiore: ${String(majorHours[0]).padStart(2,'0')}:00-${String((majorHours[0]+2)%24).padStart(2,'0')}:00`);
+      }
+      const minorHours = series.filter(p => p.isMinor && p.h < 24).map(p => p.h);
+      if (minorHours.length) {
+        solunarWindows.push(`Minore: ${String(minorHours[0]).padStart(2,'0')}:00-${String((minorHours[0]+1)%24).padStart(2,'0')}:00`);
+      }
+
+      const curH = parseInt(safeIso.slice(11, 13), 10) || 0;
+      const curPt = series[curH] || series[0];
+      const nxtPt = series[Math.min(24, curH + 1)] || curPt;
+      const trend = Math.abs(nxtPt.val - curPt.val) < 0.008 ? 'Stanca' : nxtPt.val > curPt.val ? 'Montante ↑' : 'Calante ↓';
+      return { illum, phaseName, phaseEmoji, ratio, offset, series, curH, curPt, trend, highTimes: highTimes.slice(0, 2), lowTimes: lowTimes.slice(0, 2), solunarWindows };
+    }
+
+        function evaluateCephalopodConditions(h, spot, tideInfo) {
+      const sh = evalShelter(h.dir, h.wind, spot);
+      const hNum = parseInt((h.hour || '19:00').slice(0, 2), 10) || 0;
+
+      // 1. Fascia oraria / luce: calamari molto attivi al tramonto, alba e notte; seppie ottime anche crepuscolo e notte/acqua velata
+      const isGoldenDusk = hNum >= 17 && hNum <= 20;
+      const isDawn = hNum >= 6 && hNum <= 8;
+      const isNight = !h.isDay && !isGoldenDusk && !isDawn;
+      let lightSquid = 0;
+      let lightCuttle = 0;
+      if (isGoldenDusk || isDawn) {
+        lightSquid = 20;
+        lightCuttle = 16;
+      } else if (isNight) {
+        lightSquid = 14;
+        lightCuttle = 12;
+      } else {
+        // Pieno giorno: penalità per calamari su fondali costieri, minore per seppie se acqua velata/fondale medio
+        lightSquid = -14;
+        lightCuttle = -4;
+      }
+
+      // 2. Ridosso & esposizione posta rispetto a vento e onda
+      let shelterSquid = 0;
+      let shelterCuttle = 0;
+      if (sh.code === 'RID') {
+        shelterSquid = 12;
+        shelterCuttle = 14;
+      } else if (sh.code === 'TRV') {
+        shelterSquid = 2;
+        shelterCuttle = 4;
+      } else {
+        // Esposta: penalità forte se vento e onda crescono
+        const expPenalty = h.wind >= 16 || h.wave >= 0.9 ? -26 : -18;
+        shelterSquid = expPenalty;
+        shelterCuttle = expPenalty - 4;
+      }
+
+      // 3. Vento e raffiche: vento leggero-moderato (5-12 kn) aiuta il movimento dell'acqua; vento forte/raffiche ostacola controllo lenza e mangiata
+      const gustDelta = Math.max(0, (h.gust || h.wind) - h.wind);
+      let windPenalty = 0;
+      if (h.wind >= 22) windPenalty = -24;
+      else if (h.wind >= 17) windPenalty = -15;
+      else if (h.wind >= 13) windPenalty = -7;
+      else if (h.wind >= 5 && h.wind <= 11) windPenalty = 4;
+      if (gustDelta >= 8) windPenalty -= 5;
+
+      // 4. Moto ondoso e corrente: leggera corrente/onda (0.25-0.65 kn / 0.25-0.7m) attiva i predatori; mare grosso o calma piatta estrema limitano
+      let seaSquid = 0;
+      let seaCuttle = 0;
+      if (h.wave > 1.35) {
+        seaSquid -= 20;
+        seaCuttle -= 24;
+      } else if (h.wave > 0.85) {
+        seaSquid -= 10;
+        seaCuttle -= 14;
+      } else if (h.wave >= 0.25 && h.wave <= 0.75) {
+        seaSquid += 5;
+        seaCuttle += 4;
+      }
+
+      if (h.curr >= 0.20 && h.curr <= 0.75) {
+        seaSquid += 6;
+        seaCuttle += 4;
+      } else if (h.curr > 1.15) {
+        seaSquid -= 8;
+        seaCuttle -= 10;
+      }
+
+      // 5. Temperatura superficiale del mare (SST): fascia 15.5°C - 21.5°C molto favorevole per calamari in sottocosta
+      const sst = Number(h.sst ?? 17.6);
+      let sstSquid = 0;
+      let sstCuttle = 0;
+      if (sst >= 15.5 && sst <= 21.5) {
+        sstSquid += 5;
+        sstCuttle += 5;
+      } else if (sst < 13.5 || sst > 25.0) {
+        sstSquid -= 8;
+        sstCuttle -= 6;
+      }
+
+      // 6. Marea e finestre solunari
+      let tideSquid = 0;
+      let tideCuttle = 0;
+      if (tideInfo) {
+        if (tideInfo.trend.includes('Montante')) {
+          tideSquid += 7;
+          tideCuttle += 6;
+        } else if (tideInfo.trend.includes('Calante')) {
+          tideSquid += 4;
+          tideCuttle += 3;
+        }
+        if (tideInfo.curPt && tideInfo.curPt.isMajor) {
+          tideSquid += 9;
+          tideCuttle += 7;
+        } else if (tideInfo.curPt && tideInfo.curPt.isMinor) {
+          tideSquid += 4;
+          tideCuttle += 3;
+        }
+      }
+
+      const rawSquid = 48 + lightSquid + shelterSquid + windPenalty + seaSquid + sstSquid + tideSquid;
+      const rawCuttle = 46 + lightCuttle + shelterCuttle + Math.round(windPenalty * 0.85) + seaCuttle + sstCuttle + tideCuttle;
+
+      const squid = Math.max(5, Math.min(98, Math.round(rawSquid)));
+      const cuttle = Math.max(5, Math.min(96, Math.round(rawCuttle)));
+
+      // Conversione in stelle calamaro (1..5): 1 = <25%, 2 = 25-44%, 3 = 45-64%, 4 = 65-79%, 5 = >=80%
+      let squidStars = 3;
+      if (squid >= 80) squidStars = 5;
+      else if (squid >= 65) squidStars = 4;
+      else if (squid >= 45) squidStars = 3;
+      else if (squid >= 25) squidStars = 2;
+      else squidStars = 1;
+
+      // Fattori chiave per lettura immediata
+      const reasons = [];
+      if (isGoldenDusk || isDawn) reasons.push(isGoldenDusk ? 'Finestra crepuscolare serale' : 'Finestra alba');
+      else if (isNight) reasons.push('Orario notturno');
+      else reasons.push('Luce diurna');
+
+      reasons.push(`${sh.label} (${h.wind}kn ${degToCompass(h.dir)})`);
+      if (tideInfo && tideInfo.curPt && tideInfo.curPt.isMajor) reasons.push('Picco solunare maggiore');
+      else if (tideInfo && tideInfo.trend) reasons.push(`Marea ${tideInfo.trend.toLowerCase()}`);
+
+      return { squid, cuttle, squidStars, sh, reasons };
+    }
+
+    function calcHourEgingRating(h, spot, tideInfo) {
+      const ev = evaluateCephalopodConditions(h, spot, tideInfo);
+      return { stars: ev.squidStars, sh: ev.sh, squidScore: ev.squid };
+    }
+
+    function SquidRating({ count, expanded }) {
+      if (!expanded) {
+        return (
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-[10px] font-bold text-sky-200 whitespace-nowrap">
+            <span>{count}</span>
+            <span>🦑</span>
+          </span>
+        );
+      }
+      return (
+        <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+          {[1, 2, 3, 4, 5].map(n => (
+            <span key={n} className={`text-[10px] leading-none ${n <= count ? 'opacity-100' : 'opacity-20 grayscale'}`}>
+              🦑
+            </span>
+          ))}
+        </span>
+      );
+    }
+
+    function App() {
+      const [customSpots, setCustomSpots] = useState(() => {
+        try {
+          const raw = localStorage.getItem('egingpro_custom_spots_v1');
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) { return []; }
+      });
+
+      const [spotId, setSpotId] = useState('cala-gavetta');
+      const [customPin, setCustomPin] = useState(null);
+      const [saveModalOpen, setSaveModalOpen] = useState(false);
+      const [newSpotName, setNewSpotName] = useState('');
+      const [shelteredOctants, setShelteredOctants] = useState(['N', 'NE', 'NO']);
+
+      const [model, setModel] = useState('best_match');
+      const [hours, setHours] = useState(() => buildFallbackHours(41.2117, 9.4083));
+      const [selIdx, setSelIdx] = useState(0);
+      const [mapUnlocked, setMapUnlocked] = useState(true);
+      const [filtersOpen, setFiltersOpen] = useState(false);
+      const [installPrompt, setInstallPrompt] = useState(null);
+      const [installHintOpen, setInstallHintOpen] = useState(false);
+      const [isStandalone, setIsStandalone] = useState(() => {
+        try {
+          return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        } catch (e) { return false; }
+      });
+      const [windOpen, setWindOpen] = useState(false);
+      const [egiOpen, setEgiOpen] = useState(false);
+      const [expandedSquids, setExpandedSquids] = useState(false);
+      const [coasts, setCoasts] = useState(FALLBACK_COASTS);
+      const [layers, setLayers] = useState({ shelter: true, bath: true, wind: true, currents: true });
+
+      const mapDivRef = useRef(null);
+      const mapInstRef = useRef(null);
+      const canvasRef = useRef(null);
+      const markerRef = useRef(null);
+      const customMarkersLayerRef = useRef(null);
+      const hoursStripRef = useRef(null);
+      const itemRefs = useRef([]);
+      const programmaticScrollRef = useRef(false);
+      const rafScrollRef = useRef(null);
+      const tideSvgRef = useRef(null);
+
+      useEffect(() => {
+        const root = document.getElementById('root');
+        if (root) root.dataset.mounted = '1';
+      }, []);
+
+      useEffect(() => {
+        try { localStorage.setItem('egingpro_custom_spots_v1', JSON.stringify(customSpots)); } catch (e) {}
+      }, [customSpots]);
+
+      const allSpots = useMemo(() => [...SPOTS, ...customSpots], [customSpots]);
+
+      const spot = useMemo(() => {
+        if (customPin) {
+          return {
+            id: 'custom-draft',
+            name: `Punto (${customPin.lat.toFixed(3)}°N)`,
+            lat: customPin.lat,
+            lng: customPin.lng,
+            shelterDir: [290, 80],
+            depth: '4-15m',
+            bottom: 'Punto sulla mappa',
+            notes: 'Tocca "Salva Punto" per aggiungerlo ai tuoi spot.'
+          };
+        }
+        return allSpots.find(s => s.id === spotId) || SPOTS[0];
+      }, [spotId, customPin, allSpots]);
+
+      const toggleOctant = (oct) => {
+        setShelteredOctants(prev => prev.includes(oct) ? prev.filter(x => x !== oct) : [...prev, oct]);
+      };
+
+      const handleSaveCustomSpot = (e) => {
+        e.preventDefault();
+        if (!customPin) return;
+        const cleanName = (newSpotName || '').trim() || `Posta ${customPin.lat.toFixed(3)}, ${customPin.lng.toFixed(3)}`;
+        const created = {
+          id: 'custom-' + Date.now(),
+          name: cleanName,
+          lat: customPin.lat,
+          lng: customPin.lng,
+          shelteredOctants,
+          shelterDir: [0, 360],
+          depth: '3-14m',
+          bottom: 'Posta personalizzata',
+          notes: `A ridosso con: ${shelteredOctants.length ? shelteredOctants.join(', ') : 'nessuno (esposta)'}`
+        };
+        setCustomSpots(prev => [...prev, created]);
+        setSpotId(created.id);
+        setCustomPin(null);
+        setNewSpotName('');
+        setSaveModalOpen(false);
+      };
+
+      const handleDeleteCustomSpot = (idToDelete) => {
+        setCustomSpots(prev => prev.filter(s => s.id !== idToDelete));
+        if (spotId === idToDelete) setSpotId('cala-gavetta');
+      };
+
+      useEffect(() => {
+        try {
+          const c = localStorage.getItem('egingpro_coasts_lite');
+          if (c) { const p = JSON.parse(c); if (Array.isArray(p) && p.length > 2) { setCoasts(p); return; } }
+        } catch (e) {}
+        const q = `[out:json][timeout:8];way["natural"="coastline"](41.18,9.36,41.28,9.49);out geom;`;
+        fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => {
+            const w = (d?.elements || []).filter(e => e.geometry && e.geometry.length >= 3).map(e => e.geometry.map(p => [Number(p.lat.toFixed(4)), Number(p.lon.toFixed(4))]));
+            if (w.length > 2) {
+              setCoasts(w);
+              try { localStorage.setItem('egingpro_coasts_lite', JSON.stringify(w)); } catch (e) {}
+            }
+          })
+          .catch(() => {});
+      }, []);
+
+      const syncStripToIndex = (idx, smooth = true) => {
+        const strip = hoursStripRef.current;
+        const el = itemRefs.current[idx];
+        if (!strip || !el) return;
+        const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+        let targetScroll;
+        if (idx <= 0) {
+          targetScroll = 0;
+        } else if (idx >= hours.length - 1) {
+          targetScroll = maxScroll;
+        } else {
+          targetScroll = Math.max(0, Math.min(maxScroll, el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2));
+        }
+        programmaticScrollRef.current = true;
+        strip.scrollTo({ left: targetScroll, behavior: smooth ? 'smooth' : 'auto' });
+        setTimeout(() => { programmaticScrollRef.current = false; }, 120);
+      };
+
+      useEffect(() => {
+        let alive = true;
+        const fb = buildFallbackHours(spot.lat, spot.lng);
+        setHours(fb);
+        const fbNowIdx = getRomeNowIdx(fb.map(x => x.time));
+        setSelIdx(fbNowIdx);
+        setTimeout(() => syncStripToIndex(fbNowIdx, false), 40);
+
+        const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lng}&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&wind_speed_unit=kn&timezone=Europe%2FRome&forecast_days=2&models=${model}`;
+        const mUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${spot.lat}&longitude=${spot.lng}&hourly=wave_height,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&timezone=Europe%2FRome&forecast_days=2`;
+
+        Promise.all([
+          fetch(wUrl).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(mUrl).then(r => r.ok ? r.json() : null).catch(() => null)
+        ]).then(([wd, md]) => {
+          if (!alive || !wd?.hourly?.time?.length) return;
+          const tList = wd.hourly.time;
+          const list = tList.slice(0, 36).map((t, i) => ({
+            time: t,
+            hour: String(t).slice(11, 16),
+            day: new Date(String(t).slice(0, 16) + ':00').toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit' }),
+            code: wd.hourly.weather_code?.[i] ?? 1,
+            rainProb: Math.round(wd.hourly.precipitation_probability?.[i] ?? 0),
+            rainMm: Number((wd.hourly.precipitation?.[i] ?? 0).toFixed(1)),
+            wind: Math.round(wd.hourly.wind_speed_10m?.[i] ?? 8),
+            gust: Math.round(wd.hourly.wind_gusts_10m?.[i] ?? 12),
+            dir: wd.hourly.wind_direction_10m?.[i] ?? 300,
+            isDay: wd.hourly.is_day?.[i] ?? 1,
+            wave: md?.hourly?.wave_height?.[i] ?? 0.4,
+            curr: Number(((md?.hourly?.ocean_current_velocity?.[i] ?? 0.15) * 1.94384).toFixed(2)),
+            currDir: md?.hourly?.ocean_current_direction?.[i] ?? ((wd.hourly.wind_direction_10m?.[i] ?? 300) + 90) % 360,
+            sst: md?.hourly?.sea_surface_temperature?.[i] ?? 17.8
+          }));
+          setHours(list);
+          const nowI = getRomeNowIdx(tList.slice(0, 36));
+          setSelIdx(nowI);
+          setTimeout(() => syncStripToIndex(nowI, false), 50);
+        });
+        return () => { alive = false; };
+      }, [spot.lat, spot.lng, model]);
+
+      const cur = hours[selIdx] || hours[0] || {
+        time: getRomeNowParts().isoHour.slice(0, 16),
+        hour: getRomeNowParts().isoHour.slice(11, 16),
+        day: 'mer 25',
+        code: 1, rainProb: 0, rainMm: 0, wind: 9, gust: 14, dir: 305, isDay: 0, wave: 0.4, curr: 0.3, currDir: 115, sst: 17.8
+      };
+      const shelter = useMemo(() => evalShelter(cur.dir, cur.wind, spot), [cur.dir, cur.wind, spot]);
+      const dynamicEgis = useMemo(() => buildDynamicEgis(cur, spot, shelter), [cur, spot, shelter]);
+
+      const handleSelectHour = (idx, fromStripScroll = false) => {
+        if (!hours.length) return;
+        const clamped = Math.max(0, Math.min(hours.length - 1, idx));
+        setSelIdx(clamped);
+        if (!fromStripScroll) {
+          syncStripToIndex(clamped, false);
+        }
+      };
+
+      const handleStripScroll = () => {
+        if (programmaticScrollRef.current || !hours.length) return;
+        if (rafScrollRef.current) return;
+        rafScrollRef.current = requestAnimationFrame(() => {
+          rafScrollRef.current = null;
+          const strip = hoursStripRef.current;
+          if (!strip) return;
+          const maxScroll = Math.max(1, strip.scrollWidth - strip.clientWidth);
+          const ratio = Math.max(0, Math.min(1, strip.scrollLeft / maxScroll));
+          const idx = Math.round(ratio * (hours.length - 1));
+          if (idx !== selIdx) {
+            setSelIdx(idx);
+          }
+        });
+      };
+
+      const windAlert = useMemo(() => {
+        if (!hours.length) return { type: 'ok', short: 'Analisi vento in corso...', full: 'Analisi finestra vento in corso.' };
+        const next6 = hours.slice(selIdx + 1, selIdx + 7);
+        for (const h of next6) {
+          const sh = evalShelter(h.dir, h.wind, spot);
+          const jump = angleDiff(h.dir, cur.dir);
+          if (shelter.code !== 'ESP' && sh.code === 'ESP') {
+            return { type: 'danger', short: `Dalle ${h.hour} il vento gira a ${degToCompass(h.dir)} (${h.wind}kn): posta Esposta.`, full: `Attenzione svolta vento: alle ${cur.hour} la posta e ${shelter.label.toLowerCase()}, ma dalle ${h.hour} ruota a ${degToCompass(h.dir)} (${h.wind} kn, raffiche ${h.gust} kn) esponendo la costa.` };
+          }
+          if (h.wind >= 19 && cur.wind < 19) {
+            return { type: 'danger', short: `Rinforzo dalle ${h.hour}: vento a ${h.wind} kn (${degToCompass(h.dir)}).`, full: `Rinforzo intenso dalle ${h.hour}: vento a ${h.wind} kn con raffiche ${h.gust} kn da ${degToCompass(h.dir)}. Usa un egi piu pesante o sposta la pescata.` };
+          }
+          if (jump >= 45 && h.wind >= 11) {
+            return { type: 'warn', short: `Cambio direzione dalle ${h.hour} verso ${degToCompass(h.dir)} (${h.wind} kn).`, full: `Rotazione vento dalle ${h.hour} verso ${degToCompass(h.dir)} (${h.wind} kn): cambia lo scarroccio dell'egi.` };
+          }
+        }
+        return { type: 'ok', short: `Finestra stabile 6h (${shelter.label}, ${cur.wind} kn ${degToCompass(cur.dir)}).`, full: `Condizioni stabili per almeno 6 ore su ${spot.name} con vento a ${cur.wind} kn da ${degToCompass(cur.dir)}.` };
+      }, [hours, selIdx, cur, shelter, spot]);
+
+      const tide = useMemo(() => calcTideSolunar(cur.time), [cur.time]);
+      const curEgingRating = useMemo(() => calcHourEgingRating(cur, spot, tide), [cur, spot, tide]);
+
+      const evalCur = useMemo(() => evaluateCephalopodConditions(cur, spot, tide), [cur, spot, tide]);
+      const scores = useMemo(() => ({ squid: evalCur.squid, cuttle: evalCur.cuttle }), [evalCur]);
+
+      const handleTidePointer = (e) => {
+        const svg = tideSvgRef.current;
+        if (!svg || !hours.length) return;
+        const rect = svg.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const relX = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+        const targetHour = Math.round(relX * 23);
+        const curDayPrefix = (cur.time || '').slice(0, 10);
+        const matchIdx = hours.findIndex(item => String(item.time).startsWith(curDayPrefix) && parseInt(item.hour.slice(0, 2), 10) === targetHour);
+        handleSelectHour(matchIdx >= 0 ? matchIdx : Math.min(hours.length - 1, targetHour), false);
+      };
+
+      const redrawOverlay = useMemo(() => {
+        return (phaseOffset = 0) => {
+          const map = mapInstRef.current;
+          const cvs = canvasRef.current;
+          if (!map || !cvs) return;
+          const sz = map.getSize();
+          if (!sz || sz.x < 10 || sz.y < 10) return;
+          if (cvs.width !== sz.x || cvs.height !== sz.y) { cvs.width = sz.x; cvs.height = sz.y; }
+          const ctx = cvs.getContext('2d');
+          ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+          if (layers.wind) {
+            ctx.save();
+            const rad = ((cur.dir + 180) % 360) * (Math.PI / 180);
+            const vx = Math.sin(rad), vy = -Math.cos(rad);
+            const px = -vy, py = vx;
+            const speedFactor = Math.max(0.5, Math.min(2.6, cur.wind / 8));
+            const wSpan = Math.max(120, cvs.width - 40);
+            const hSpan = Math.max(120, cvs.height - 90);
+
+            const tint = cur.wind >= 18
+              ? 'rgba(244,63,94,0.16)'
+              : cur.wind >= 11
+              ? 'rgba(245,158,11,0.14)'
+              : 'rgba(20,184,166,0.14)';
+            const cxGrad = cvs.width * 0.5 + vx * 45;
+            const cyGrad = cvs.height * 0.45 + vy * 45;
+            if (Number.isFinite(cxGrad) && Number.isFinite(cyGrad)) {
+              const radGrad = ctx.createRadialGradient(cxGrad, cyGrad, 20, cvs.width * 0.5, cvs.height * 0.5, Math.max(cvs.width, cvs.height) * 0.72);
+              radGrad.addColorStop(0, tint);
+              radGrad.addColorStop(1, 'rgba(6,13,24,0)');
+              ctx.fillStyle = radGrad;
+              ctx.fillRect(0, 0, cvs.width, cvs.height);
+            }
+
+            const strokeCol = cur.wind >= 18 ? 'rgba(251,113,133,0.88)' : cur.wind >= 11 ? 'rgba(253,224,71,0.85)' : 'rgba(248,250,252,0.84)';
+            for (let i = 0; i < 20; i++) {
+              const baseX = ((i * 173 + 40) % wSpan) + 20;
+              const baseY = ((i * 127 + 50) % hSpan) + 25;
+              const waveShift = Math.sin(phaseOffset * 1.4 + i) * 4;
+              const travel = (phaseOffset * 10 * speedFactor + i * 23) % 70;
+              const hx = (((baseX + vx * travel + px * waveShift) % cvs.width) + cvs.width) % cvs.width;
+              const hy = (((baseY + vy * travel + py * waveShift) % cvs.height) + cvs.height) % cvs.height;
+              const tailLen = Math.min(11, 6 + cur.wind * 0.25);
+              const tx = hx - vx * tailLen;
+              const ty = hy - vy * tailLen;
+
+              ctx.beginPath();
+              ctx.moveTo(tx, ty);
+              ctx.lineTo(hx, hy);
+              ctx.strokeStyle = strokeCol;
+              ctx.lineWidth = cur.wind >= 15 ? 2.0 : 1.5;
+              ctx.stroke();
+
+              const ah = 3.5;
+              ctx.beginPath();
+              ctx.moveTo(hx, hy);
+              ctx.lineTo(hx - vx * ah + px * 2.2, hy - vy * ah + py * 2.2);
+              ctx.moveTo(hx, hy);
+              ctx.lineTo(hx - vx * ah - px * 2.2, hy - vy * ah - py * 2.2);
+              ctx.strokeStyle = strokeCol;
+              ctx.lineWidth = 1.25;
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          if (layers.bath) {
+            ctx.save();
+            ctx.font = '600 10px sans-serif';
+            for (const iso of ISOBATHS) {
+              const pts = iso.coords.map(c => map.latLngToContainerPoint(c));
+              ctx.beginPath();
+              pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+              ctx.closePath();
+              ctx.strokeStyle = iso.color;
+              ctx.lineWidth = 1.3;
+              ctx.stroke();
+              if (pts[0] && Number.isFinite(pts[0].x) && Number.isFinite(pts[0].y)) {
+                ctx.fillStyle = '#7dd3fc';
+                ctx.fillText(iso.depth, pts[0].x + 3, pts[0].y - 2);
+              }
+            }
+            ctx.restore();
+          }
+
+          if (layers.shelter && coasts.length) {
+            ctx.save();
+            const rad = ((cur.dir + 180) % 360) * (Math.PI / 180);
+            const wx = Math.sin(rad), wy = -Math.cos(rad);
+            for (const way of coasts) {
+              const pts = way.map(c => map.latLngToContainerPoint(c));
+              for (let i = 0; i < pts.length - 1; i++) {
+                const p1 = pts[i], p2 = pts[i + 1];
+                const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy);
+                if (len < 2.2) continue;
+                const dot = (-dy / len) * wx + (dx / len) * wy;
+                let col = '#10b981';
+                if (cur.wind >= 6) col = dot > 0.38 ? '#f43f5e' : (dot > -0.22 ? '#38bdf8' : '#10b981');
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 2.0;
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+
+          if (layers.currents) {
+            ctx.save();
+            const cRad = ((cur.currDir ?? 115) * Math.PI) / 180;
+            const cx = Math.sin(cRad), cy = -Math.cos(cRad);
+            const cpx = -cy, cpy = cx;
+            ctx.strokeStyle = 'rgba(45,212,191,0.78)';
+            ctx.fillStyle = 'rgba(45,212,191,0.88)';
+            ctx.lineWidth = 1.6;
+            const currSpeed = Math.max(0.4, Math.min(2.2, (cur.curr || 0.3) * 2.5));
+            const wSpan = Math.max(120, cvs.width - 35);
+            const hSpan = Math.max(120, cvs.height - 95);
+
+            for (let i = 0; i < 12; i++) {
+              const sx = ((i * 211 + 35) % wSpan) + 15;
+              const sy = ((i * 149 + 65) % hSpan) + 20;
+              const drift = (phaseOffset * 11 * currSpeed + i * 23) % 90;
+              const x0 = (((sx + cx * drift) % cvs.width) + cvs.width) % cvs.width;
+              const y0 = (((sy + cy * drift) % cvs.height) + cvs.height) % cvs.height;
+              const x1 = x0 + cx * 14;
+              const y1 = y0 + cy * 14;
+
+              ctx.beginPath();
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(x1, y1);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x1 - cx * 4.5 + cpx * 2.8, y1 - cy * 4.5 + cpy * 2.8);
+              ctx.lineTo(x1 - cx * 4.5 - cpx * 2.8, y1 - cy * 4.5 - cpy * 2.8);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        };
+      }, [layers, coasts, cur]);
+
+      useEffect(() => {
+        if (!mapDivRef.current || mapInstRef.current || typeof L === 'undefined') return;
+        const map = L.map(mapDivRef.current, {
+          center: BRIDGE_CENTER,
+          zoom: INITIAL_ZOOM,
+          zoomControl: false,
+          dragging: true,
+          touchZoom: true,
+          tap: false,
+          fadeAnimation: false,
+          keepBuffer: 2
+        });
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Esri',
+          maxNativeZoom: 17,
+          maxZoom: 19,
+          keepBuffer: 2
+        }).addTo(map);
+
+        const mk = L.circleMarker([spot.lat, spot.lng], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#38bdf8',
+          fillOpacity: 0.95
+        }).addTo(map);
+        markerRef.current = mk;
+
+        const customLayer = L.layerGroup().addTo(map);
+        customMarkersLayerRef.current = customLayer;
+
+        map.on('click', e => {
+          setCustomPin({ lat: Number(e.latlng.lat.toFixed(5)), lng: Number(e.latlng.lng.toFixed(5)) });
+        });
+        mapInstRef.current = map;
+        return () => { map.remove(); mapInstRef.current = null; };
+      }, []);
+
+      useEffect(() => {
+        const layer = customMarkersLayerRef.current;
+        if (!layer) return;
+        layer.clearLayers();
+        customSpots.forEach(cs => {
+          const m = L.circleMarker([cs.lat, cs.lng], {
+            radius: 6,
+            color: '#f5d0fe',
+            weight: 2,
+            fillColor: '#a855f7',
+            fillOpacity: 0.9
+          }).bindTooltip(cs.name, { permanent: false });
+          m.on('click', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            setCustomPin(null);
+            setSpotId(cs.id);
+          });
+          m.addTo(layer);
+        });
+      }, [customSpots]);
+
+      useEffect(() => {
+        const map = mapInstRef.current;
+        if (!map) return;
+        if (markerRef.current) markerRef.current.setLatLng([spot.lat, spot.lng]);
+        redrawOverlay(0);
+
+        const onMove = () => redrawOverlay(0);
+        map.on('move', onMove);
+        map.on('zoom', onMove);
+
+        let step = 0;
+        const needsAnim = layers.wind || layers.currents;
+        const timer = needsAnim ? setInterval(() => {
+          step = (step + 1) % 120;
+          redrawOverlay(step * 0.22);
+        }, 120) : null;
+
+        return () => {
+          map.off('move', onMove);
+          map.off('zoom', onMove);
+          if (timer) clearInterval(timer);
+        };
+      }, [spot.lat, spot.lng, redrawOverlay, layers.wind, layers.currents]);
+
+      useEffect(() => {
+        const onBeforeInstall = (e) => {
+          e.preventDefault();
+          setInstallPrompt(e);
+        };
+        const onAppInstalled = () => {
+          setInstallPrompt(null);
+          setIsStandalone(true);
+          setInstallHintOpen(false);
+        };
+        const mq = window.matchMedia('(display-mode: standalone)');
+        const onMqChange = () => setIsStandalone(mq.matches || window.navigator.standalone === true);
+        window.addEventListener('beforeinstallprompt', onBeforeInstall);
+        window.addEventListener('appinstalled', onAppInstalled);
+        if (mq && mq.addEventListener) mq.addEventListener('change', onMqChange);
+        return () => {
+          window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+          window.removeEventListener('appinstalled', onAppInstalled);
+          if (mq && mq.removeEventListener) mq.removeEventListener('change', onMqChange);
+        };
+      }, []);
+
+      const triggerInstallApp = async () => {
+        if (installPrompt) {
+          installPrompt.prompt();
+          await installPrompt.userChoice.catch(() => {});
+          setInstallPrompt(null);
+          return;
+        }
+        setInstallHintOpen(true);
+      };
+
+      const activeCustomSpotObj = customSpots.find(s => s.id === spot.id);
+      const rainyHoursCount = useMemo(() => hours.filter(h => (h.rainProb ?? 0) > 0 || (h.rainMm ?? 0) > 0).length, [hours]);
+
+      return (
+        <div className="min-h-screen bg-[#060d18] text-slate-100 pb-8">
+          <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, backgroundColor: '#060d18' }} className="border-b border-slate-800 px-3 py-2">
+            <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-lg">🦑</span>
+                <span className="font-bold text-sm truncate">EgingPro La Maddalena</span>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${shelter.cls} shrink-0 whitespace-nowrap leading-none`}>{shelter.label}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={triggerInstallApp} className="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 text-[11px] font-bold px-2 py-1 rounded-lg whitespace-nowrap">
+                  {isStandalone ? "✓ Installata" : "📲 Installa"}
+                </button>
+                <select value={model} onChange={e => setModel(e.target.value)} className="bg-slate-900 border border-slate-700 text-xs rounded-lg px-2 py-1">
+                  {MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="max-w-3xl mx-auto mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+              {allSpots.map(s => {
+                const isCustom = s.id.startsWith('custom-');
+                const isSelected = !customPin && s.id === spotId;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setCustomPin(null);
+                      setSpotId(s.id);
+                      if (mapInstRef.current) mapInstRef.current.panTo([s.lat, s.lng], { animate: true });
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-sky-500 text-slate-950 font-bold'
+                        : isCustom
+                        ? 'bg-purple-950/80 text-purple-200 border border-purple-500/40'
+                        : 'bg-slate-900 text-slate-300 border border-slate-800'
+                    }`}
+                  >
+                    {isCustom ? `⭐ ${s.name}` : s.name}
+                  </button>
+                );
+              })}
+            </div>
+          </header>
+
+          <div className="pt-[84px]">
+            <section className="relative w-full h-[64dvh] min-h-[420px] overflow-hidden border-b border-slate-800">
+              <div ref={mapDivRef} style={{ touchAction: mapUnlocked ? 'none' : 'pan-y' }} className="w-full h-full z-10" />
+              <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, zIndex: 410, pointerEvents: 'none' }} />
+              {!mapUnlocked && <div style={{ position: 'absolute', inset: 0, zIndex: 420, touchAction: 'pan-y' }} />}
+
+              <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 460 }} className="flex justify-between items-start pointer-events-none">
+                <div className="pointer-events-auto">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} className="bg-slate-950/90 border border-slate-700 text-xs font-semibold px-3 py-1.5 rounded-xl">
+                      🗺️ Filtri
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMapUnlocked(!mapUnlocked)}
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${mapUnlocked ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-slate-950/90 text-sky-300 border-sky-500/40'}`}
+                    >
+                      {mapUnlocked ? '🔓 Blocca' : '🧭 Sblocca'}
+                    </button>
+                    {customPin && (
+                      <button
+                        type="button"
+                        onClick={() => { setNewSpotName(''); setShelteredOctants(['N', 'NE', 'NO']); setSaveModalOpen(true); }}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-purple-600 text-white border border-purple-300 shadow"
+                      >
+                        ⭐ Salva Punto
+                      </button>
+                    )}
+                  </div>
+                  {filtersOpen && (
+                    <div className="mt-1.5 bg-slate-950/95 border border-slate-700 rounded-xl p-2 w-48 space-y-1 text-xs">
+                      {[
+                        ['shelter', 'Ridosso Costa'],
+                        ['bath', 'Batimetria'],
+                        ['wind', 'Flusso Vento'],
+                        ['currents', 'Correnti Marine']
+                      ].map(([k, lbl]) => (
+                        <button key={k} type="button" onClick={() => setLayers(p => ({ ...p, [k]: !p[k] }))} className="w-full flex justify-between px-2 py-1 rounded bg-slate-900">
+                          <span>{lbl}</span>
+                          <span className="text-sky-400 font-bold">{layers[k] ? 'ON' : 'OFF'}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pointer-events-auto bg-slate-950/90 border border-slate-700 rounded-xl px-2.5 py-1.5 text-right flex items-center gap-2">
+                  <div>
+                    <div className="text-xs font-bold">{iconWeather(cur.code, !cur.isDay)} {cur.wind} kn {degToCompass(cur.dir)}</div>
+                    <div className="text-[10px] text-slate-300">Onda {cur.wave}m · Corr {cur.curr}kn</div>
+                  </div>
+                  <svg viewBox="-16 -16 32 32" className="w-7 h-7 shrink-0">
+                    <circle cx="0" cy="0" r="14" fill="rgba(15,23,42,0.85)" stroke="#334155" strokeWidth="1.2" />
+                    <g transform={`rotate(${(cur.currDir ?? 115)})`}>
+                      <line x1="0" y1="8" x2="0" y2="-8" stroke="#2dd4bf" strokeWidth="2" />
+                      <polygon points="0,-10 -3.5,-4 3.5,-4" fill="#2dd4bf" />
+                    </g>
+                    <g transform={`rotate(${(cur.dir + 180) % 360})`}>
+                      <line x1="0" y1="7" x2="0" y2="-7" stroke="#f8fafc" strokeWidth="2" />
+                      <polygon points="0,-9 -3,-4 3,-4" fill="#f8fafc" />
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              {saveModalOpen && customPin && (
+                <div style={{ position: 'absolute', inset: 0, zIndex: 520 }} className="bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3">
+                  <form onSubmit={handleSaveCustomSpot} className="bg-slate-900 border border-purple-500/40 rounded-2xl p-3.5 w-full max-w-sm space-y-3 shadow-2xl">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-xs font-bold uppercase text-purple-300">Salva Punto Personalizzato</h3>
+                      <button type="button" onClick={() => setSaveModalOpen(false)} className="text-slate-400 text-xs">✕</button>
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      Coord: {customPin.lat.toFixed(4)}°N, {customPin.lng.toFixed(4)}°E
+                    </div>
+                    <input
+                      type="text"
+                      value={newSpotName}
+                      onChange={e => setNewSpotName(e.target.value)}
+                      placeholder="Nome posta (es. Scoglio Caprera)"
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    />
+                    <div>
+                      <div className="text-[11px] text-slate-300 mb-1.5">Tocca i venti in cui la posta e' <span className="text-emerald-400 font-bold">A RIDOSSO</span> (gli altri saranno <span className="text-rose-400 font-bold">ESPOSTI</span>):</div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {COMPASS_8.map(o => {
+                          const active = shelteredOctants.includes(o.label);
+                          return (
+                            <button
+                              key={o.label}
+                              type="button"
+                              onClick={() => toggleOctant(o.label)}
+                              className={`py-1.5 rounded-lg text-[11px] font-bold border ${
+                                active
+                                  ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400'
+                                  : 'bg-rose-950/60 text-rose-300 border-rose-700/60'
+                              }`}
+                            >
+                              {o.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button type="button" onClick={() => setSaveModalOpen(false)} className="flex-1 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300">Annulla</button>
+                      <button type="submit" className="flex-1 py-2 rounded-xl bg-purple-500 text-white text-xs font-bold">Salva</button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 460 }} className="bg-gradient-to-t from-[#060d18] via-[#060d18]/95 to-transparent pt-3 pb-1.5 px-2.5">
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl px-2 py-1">
+                  <div className="flex items-center justify-between gap-2 px-1 pb-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-black uppercase text-sky-300 tracking-wide">{cur.day}</span>
+                      <span className="text-sm leading-none">{iconWeather(cur.code, !cur.isDay)}</span>
+                      <span className="text-xs font-black text-white tabular-nums">{cur.hour}</span>
+                      {(cur.rainProb > 0 || cur.rainMm > 0) && (
+                        <span className="text-[10px] font-bold text-sky-300">💧 {cur.rainProb}%{cur.rainMm > 0 ? ` · ${cur.rainMm}mm` : ''}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold tabular-nums">
+                      <span className="text-emerald-300">{cur.wind}kn {degToCompass(cur.dir)}</span>
+                      <span className="w-2 h-2 rounded-full" style={{ background: shelter.color }} />
+                    </div>
+                  </div>
+
+                  <div
+                    ref={hoursStripRef}
+                    onScroll={handleStripScroll}
+                    className="flex items-stretch overflow-x-auto no-scrollbar border-t border-slate-800/80"
+                  >
+                    {hours.map((h, i) => {
+                      const isSel = i === selIdx;
+                      const cNow = windColorForKn(h.wind);
+                      const cNext = windColorForKn(hours[i + 1]?.wind ?? h.wind);
+                      const hasRain = (h.rainProb ?? 0) > 0 || (h.rainMm ?? 0) > 0;
+                      return (
+                        <div
+                          key={h.time}
+                          ref={el => { itemRefs.current[i] = el; }}
+                          onClick={() => handleSelectHour(i, false)}
+                          className="relative shrink-0 w-12 flex flex-col justify-between cursor-pointer select-none pt-1"
+                        >
+                          {i > 0 && (
+                            <span className="absolute left-0 top-1 bottom-2.5 w-px bg-slate-700/70" />
+                          )}
+                          <span className="absolute left-1/2 bottom-2.5 -translate-x-1/2 w-px h-1.5 bg-slate-600/60" />
+
+                          <div className={`px-1 pb-0.5 text-center text-[10px] tabular-nums ${isSel ? 'text-sky-300 font-black' : 'text-slate-300'}`}>
+                            {h.hour.slice(0, 2)}h
+                          </div>
+
+                          <div className="h-3.5 flex items-center justify-center text-[9px] font-bold text-sky-300 tabular-nums">
+                            {hasRain ? `💧${h.rainProb}%` : ''}
+                          </div>
+
+                          <div
+                            className="w-full h-2"
+                            style={{
+                              background: `linear-gradient(90deg, ${cNow} 0%, ${cNext} 100%)`,
+                              opacity: isSel ? 1 : 0.78
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div
+                  onClick={() => setWindOpen(!windOpen)}
+                  className={`mt-1 rounded-xl px-2.5 py-1 border text-[11px] cursor-pointer ${windAlert.type === 'danger' ? 'bg-rose-950/90 border-rose-500/50 text-rose-100' : windAlert.type === 'warn' ? 'bg-amber-950/90 border-amber-500/50 text-amber-100' : 'bg-emerald-950/85 border-emerald-500/40 text-emerald-100'}`}
+                >
+                  <div className="flex justify-between gap-2">
+                    <p className={windOpen ? 'leading-snug' : 'truncate'}>{windOpen ? windAlert.full : windAlert.short}</p>
+                    <span className="shrink-0 font-bold text-[10px] underline">{windOpen ? 'Chiudi ▲' : 'Leggi ▼'}</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <main className="max-w-3xl mx-auto px-3 pt-3 space-y-3">
+              <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
+                <div className="flex justify-between items-center mb-2">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase text-slate-300">Attivita Cefalopodi · {cur.hour}</h2>
+                    <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] text-slate-400">Valore Eging ora:</span>
+                      <SquidRating count={curEgingRating.stars} expanded={true} />
+                      <span className="text-[10px] text-slate-400">· {evalCur.reasons.join(' · ')}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-sky-400 font-semibold">{spot.name}</span>
+                    {activeCustomSpotObj && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomSpot(activeCustomSpotObj.id)}
+                        className="text-[10px] px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-700/60"
+                      >
+                        Elimina
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                    <div className="flex justify-between text-xs mb-1"><span>🦑 Calamari</span><span className="font-bold text-sky-400">{scores.squid}%</span></div>
+                    <div className="h-2 bg-slate-800 rounded-full overflow-hidden"><div className="h-full bg-sky-400" style={{ width: `${scores.squid}%` }} /></div>
+                  </div>
+                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                    <div className="flex justify-between text-xs mb-1"><span>🐙 Seppie</span><span className="font-bold text-amber-400">{scores.cuttle}%</span></div>
+                    <div className="h-2 bg-slate-800 rounded-full overflow-hidden"><div className="h-full bg-amber-400" style={{ width: `${scores.cuttle}%` }} /></div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
+                <div className="flex justify-between items-start gap-2 mb-2">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase text-slate-300">Maree & Previsioni Solunari</h2>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      {tide.phaseEmoji} {tide.phaseName} · <span className="text-sky-300 font-semibold">{tide.trend}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <MoonPhaseDisc ratio={tide.ratio} illum={tide.illum} />
+                    <div className="text-right text-[10px] text-slate-300 space-y-0.5">
+                      <div>Alta: <span className="text-emerald-400 font-bold">{tide.highTimes.join(' · ') || '--'}</span></div>
+                      <div>Bassa: <span className="text-amber-400 font-bold">{tide.lowTimes.join(' · ') || '--'}</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-slate-950/90 border border-slate-800/80 rounded-xl p-2">
+                  <svg
+                    ref={tideSvgRef}
+                    viewBox="0 0 360 88"
+                    onClick={handleTidePointer}
+                    onTouchMove={handleTidePointer}
+                    className="w-full h-22 overflow-visible cursor-pointer touch-none"
+                  >
+                    <line x1="10" y1="36" x2="350" y2="36" stroke="#1e293b" strokeDasharray="3 3" strokeWidth="1" />
+                    <path
+                      d={tide.series.map((p, i) => `${i === 0 ? 'M' : 'L'} ${((i / 24) * 340 + 10).toFixed(1)} ${(36 - p.val * 96).toFixed(1)}`).join(' ')}
+                      fill="none" stroke="#38bdf8" strokeWidth="2.4" strokeLinecap="round"
+                    />
+                    {tide.series.slice(0, 24).map((p, i) => {
+                      const cxPt = (i / 24) * 340 + 10;
+                      const cyPt = 36 - p.val * 96;
+                      if (p.isMajor) {
+                        return <text key={i} x={cxPt} y={Math.max(12, cyPt - 9)} textAnchor="middle" fontSize="10">{tide.phaseEmoji}</text>;
+                      }
+                      if (p.isMinor) {
+                        return <text key={i} x={cxPt} y={Math.max(12, cyPt - 9)} textAnchor="middle" fontSize="8">✦</text>;
+                      }
+                      return null;
+                    })}
+                    <line
+                      x1={(tide.curH / 24) * 340 + 10} y1="6"
+                      x2={(tide.curH / 24) * 340 + 10} y2="66"
+                      stroke="#f8fafc" strokeWidth="1" strokeDasharray="2 2"
+                    />
+                    <circle cx={(tide.curH / 24) * 340 + 10} cy={36 - tide.curPt.val * 96} r="4.4" fill="#10b981" stroke="#ffffff" strokeWidth="1.5" />
+                    {[0, 6, 12, 18, 24].map(h => (
+                      <text key={h} x={(h / 24) * 340 + 10} y="82" textAnchor="middle" fill="#64748b" fontSize="9">
+                        {String(h).padStart(2, '0')}:00
+                      </text>
+                    ))}
+                  </svg>
+
+                  <div className="mt-1.5 pt-1.5 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-300">
+                    <span className="text-amber-300 font-semibold">{tide.solunarWindows.join(' · ')}</span>
+                    <span className="text-sky-300">
+                      Tocca il grafico · {cur.hour} ({tide.curPt.cm} cm)
+                    </span>
+                  </div>
+
+                  <div className="mt-2 overflow-x-auto no-scrollbar border border-slate-800 rounded-lg">
+                    <table className="w-full text-[10px] border-collapse">
+                      <tbody>
+                        <tr className="border-b border-slate-800/80">
+                          <th className="px-2 py-1 text-left bg-slate-900 text-slate-400 font-bold whitespace-nowrap border-r border-slate-800">Ora</th>
+                          {tide.series.slice(0, 24).map((p, i) => (
+                            <td
+                              key={i}
+                              onClick={() => handleSelectHour(i, false)}
+                              className={`px-1.5 py-1 text-center whitespace-nowrap cursor-pointer tabular-nums ${i === tide.curH ? 'bg-sky-500/25 font-bold text-sky-200' : 'text-slate-400'}`}
+                            >
+                              {String(p.h).padStart(2, '0')}h
+                            </td>
+                          ))}
+                        </tr>
+                        <tr className="border-b border-slate-800/80">
+                          <th className="px-2 py-1 text-left bg-slate-900 text-sky-300 font-bold whitespace-nowrap border-r border-slate-800">🌊 Marea</th>
+                          {tide.series.slice(0, 24).map((p, i) => {
+                            const nextVal = tide.series[i + 1]?.val ?? p.val;
+                            const dirSym = nextVal > p.val + 0.004 ? '↑' : nextVal < p.val - 0.004 ? '↓' : '·';
+                            return (
+                              <td
+                                key={i}
+                                onClick={() => handleSelectHour(i, false)}
+                                className={`px-1.5 py-1 text-center whitespace-nowrap cursor-pointer ${i === tide.curH ? 'bg-sky-500/25 font-bold text-white' : 'text-slate-300'}`}
+                              >
+                                {p.cm}cm {dirSym}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                        <tr>
+                          <th className="px-2 py-1 text-left bg-slate-900 text-amber-300 font-bold whitespace-nowrap border-r border-slate-800">🌕 Solunare</th>
+                          {tide.series.slice(0, 24).map((p, i) => (
+                            <td
+                              key={i}
+                              onClick={() => handleSelectHour(i, false)}
+                              className={`px-1.5 py-1 text-center whitespace-nowrap cursor-pointer ${i === tide.curH ? 'bg-amber-500/20 font-bold' : ''}`}
+                            >
+                              {p.isMajor ? (
+                                <span className="px-1 py-0.5 rounded bg-amber-500/25 text-amber-200 font-bold">{tide.phaseEmoji} MAG</span>
+                              ) : p.isMinor ? (
+                                <span className="px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">✦ MIN</span>
+                              ) : (
+                                <span className="text-slate-600">—</span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+
+              <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
+                <div className="flex justify-between items-center gap-2">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase text-slate-300">Assetto Egi · {cur.hour} ({cur.wind} kn · Onda {cur.wave}m)</h2>
+                    <p className="text-[11px] text-slate-400">{spot.bottom} · {spot.notes}</p>
+                  </div>
+                  <button type="button" onClick={() => setEgiOpen(!egiOpen)} className="bg-slate-800 text-sky-300 text-xs font-bold px-2.5 py-1.5 rounded-xl border border-slate-700 shrink-0">
+                    {egiOpen ? 'Chiudi ▲' : 'Egi ▼'}
+                  </button>
+                </div>
+                {egiOpen && (
+                  <div className="mt-2.5 space-y-2 border-t border-slate-800 pt-2">
+                    {dynamicEgis.map((e, idx) => (
+                      <div key={e.id} className="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2.5">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-bold text-white">{idx === 0 ? '★ ' : ''}{e.model}</span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">{e.sizeTag}</span>
+                            <span className="text-[10px] text-slate-400">{e.sink}</span>
+                          </div>
+                          <div className="text-[10px] text-amber-300 font-medium">{e.example} · {e.bestFor}</div>
+                          <div className="text-[10px] text-slate-300 leading-snug">{e.reason}</div>
+                        </div>
+                        <EgiIllustration colors={e.colors} accent={e.id} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+                <div className="px-3 py-2 border-b border-slate-800 flex justify-between items-center gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xs font-bold uppercase text-slate-300">Tabella Oraria (Scorri →)</h2>
+                    {rainyHoursCount > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold">
+                        🌧️ Pioggia ({rainyHoursCount}h)
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedSquids(!expandedSquids)}
+                    className="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-sky-300 border border-slate-700"
+                  >
+                    {expandedSquids ? 'Compatta 🦑' : 'Espandi 5🦑'}
+                  </button>
+                </div>
+                <div className="overflow-x-auto no-scrollbar">
+                  <table className="w-full text-[11px] border-collapse">
+                    <tbody>
+                      {[
+                        ['Ora', h => <span className="font-bold">{h.hour}</span>],
+                        ['Eging', h => <SquidRating count={calcHourEgingRating(h, spot, tide).stars} expanded={expandedSquids} />],
+                        ['Meteo', h => <span>{iconWeather(h.code, !h.isDay)}</span>],
+                        ...(rainyHoursCount > 0 ? [[
+                          'Pioggia',
+                          h => (h.rainProb > 0 || h.rainMm > 0)
+                            ? <span className="text-sky-300 font-bold">{h.rainProb}%{h.rainMm > 0 ? ` (${h.rainMm})` : ''}</span>
+                            : <span className="text-slate-600">—</span>
+                        ]] : []),
+                        ['Ridosso', h => { const sh = evalShelter(h.dir, h.wind, spot); return <span className="px-1.5 py-0.5 rounded text-[9px] font-black text-slate-950" style={{ background: sh.color }}>{sh.code}</span>; }],
+                        ['Vento', h => <span className="font-bold text-emerald-300">{h.wind}kn</span>],
+                        ['Raffiche', h => <span>{h.gust}kn</span>],
+                        ['Dir.', h => <span className="text-sky-300">{degToCompass(h.dir)}</span>],
+                        ['Onda', h => <span>{h.wave}m</span>],
+                        ['Corr.', h => <span className="text-teal-300">{h.curr}kn</span>],
+                        ['SST', h => <span>{h.sst}°C</span>]
+                      ].map(([lbl, fn], r) => (
+                        <tr key={r} className="border-b border-slate-800/70">
+                          <th style={{ position: 'sticky', left: 0, zIndex: 20, backgroundColor: '#020617' }} className="px-2 py-1.5 text-left text-slate-300 border-r border-slate-800 whitespace-nowrap">{lbl}</th>
+                          {hours.slice(0, 36).map((h, c) => (
+                            <td key={h.time} onClick={() => handleSelectHour(c, false)} className={`px-2 py-1.5 text-center whitespace-nowrap cursor-pointer ${c === selIdx ? 'bg-sky-500/20' : ''}`}>
+                              {fn(h)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </main>
+          </div>
+
+          {installHintOpen && (
+            <div style={{ position: 'fixed', inset: 0, zIndex: 1200 }} className="bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-sky-500/40 rounded-2xl p-4 max-w-sm w-full space-y-2.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-sky-300 text-sm">Installa sul telefono</span>
+                  <button type="button" onClick={() => setInstallHintOpen(false)} className="text-slate-400 font-bold">✕</button>
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Apri questo file in <b>Chrome</b> (su Android) o <b>Safari</b> (su iPhone) tramite il link HTTPS di Tiiny.host, poi tocca il menu del browser e scegli <b>"Installa app"</b> o <b>"Aggiungi a schermata home"</b>.
+                </p>
+                <button type="button" onClick={() => setInstallHintOpen(false)} className="w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-bold">Ho capito</button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
+  </script>
+</body>
+</html>
