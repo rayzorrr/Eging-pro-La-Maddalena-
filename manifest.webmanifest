@@ -1,25 +1,39 @@
 {
   "id": "./",
-  "name": "EGPLM \u2014 Eging La Maddalena",
+  "name": "EGPLM — Eging La Maddalena",
   "short_name": "EGPLM",
+  "description": "Previsioni vento, onde, correnti, maree, solunari e ridosso costiero per l'eging a La Maddalena e Caprera.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#060d18",
   "theme_color": "#060d18",
   "orientation": "portrait",
+  "lang": "it-IT",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20192%20192%22%3E%3Crect%20width%3D%22192%22%20height%3D%22192%22%20rx%3D%2242%22%20fill%3D%22%23060d18%22/%3E%3Ctext%20x%3D%2296%22%20y%3D%22124%22%20font-size%3D%2296%22%20text-anchor%3D%22middle%22%3E%F0%9F%A6%91%3C/text%3E%3C/svg%3E",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23060d18%22/%3E%3Ctext%20x%3D%22256%22%20y%3D%22332%22%20font-size%3D%22256%22%20text-anchor%3D%22middle%22%3E%F0%9F%A6%91%3C/text%3E%3C/svg%3E",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
