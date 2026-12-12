@@ -989,7 +989,6 @@
       ]).then(([wd, rd, md]) => {
         if (reqId !== _fetchReqId) return;
         if (!wd || !wd.hourly || !Array.isArray(wd.hourly.time) || !wd.hourly.time.length) {
-          // Fallback automatico al modello best_match se il modello scelto risponde vuoto
           if (state.model !== 'best_match') {
             state.model = 'best_match';
             fetchWeatherForSpot();
@@ -1148,7 +1147,6 @@
         let maxW = -1;
         let peakWindH = g.items[0]?.h || null;
 
-        // Trova il cambiamento di vento più significativo della giornata (rotazione direzione o salto di intensità)
         let bestTransition = null;
         let bestTransitionWeight = 0;
 
@@ -1163,7 +1161,6 @@
             peakWindH = h;
           }
 
-          // Confronta finestra prima vs dopo entro 3-5 ore per individuare il momento esatto della svolta
           for (let step = 1; step <= 4 && i + step < g.items.length; step++) {
             const nextItem = g.items[i + step];
             const h2 = nextItem.h;
@@ -1184,7 +1181,6 @@
 
             if (weight > bestTransitionWeight) {
               bestTransitionWeight = weight;
-              // Punto centrale/svolta della transizione
               const turnItem = g.items[Math.min(g.items.length - 1, i + Math.ceil(step / 2))];
               bestTransition = {
                 kind,
@@ -1392,7 +1388,6 @@
                         ${state._cloudSyncing ? '⏳' : '↻ Sync'}
                       </button>
                     ` : ''}
-
                   </div>
                 </div>
 
@@ -1437,7 +1432,6 @@
             </div>
 
             <main class="max-w-3xl mx-auto px-2 pt-2 space-y-2">
-              <!-- Riepilogo 4 Giorni compatto su 4 colonne -->
               <section class="bg-slate-900/85 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1.5">
                   <h2 class="text-[11px] font-bold uppercase text-slate-300">Riepilogo 4 Giorni · ${sp.name}</h2>
@@ -1481,7 +1475,6 @@
                 </div>
               </section>
 
-              <!-- Indice Cattura compatto -->
               <section class="bg-slate-900/85 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1.5">
                   <span class="text-[11px] font-bold uppercase text-slate-300">Attività Cefalopodi · ${cur.hour}</span>
@@ -1499,7 +1492,6 @@
                 </div>
               </section>
 
-              <!-- Grafico Maree 24h con punti di cambio marea ben evidenziati -->
               <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1 gap-1">
                   <div class="text-[11px] font-bold uppercase text-sky-300 truncate">🌊 Maree · ${tide.curPt.cm} cm · <span class="text-emerald-300">${tide.trend}</span></div>
@@ -1552,7 +1544,6 @@
                 </div>
               </section>
 
-              <!-- Grafico Onde 24h -->
               <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1">
                   <div class="text-[11px] font-bold uppercase text-teal-300">〰️ Onde · ${cur.wave} m · ${cur.wavePeriod} s</div>
@@ -1594,7 +1585,6 @@
                 </div>
               </section>
 
-              <!-- Grafico Solunari 24h con lunee e fasce cliccabili -->
               <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1 gap-1">
                   <div class="text-[11px] font-bold uppercase text-amber-300 truncate">${tide.phaseEmoji} Lunee & Solunari · ${tide.phaseName} (${tide.illum}%)</div>
@@ -1658,7 +1648,6 @@
                 </div>
               </section>
 
-              <!-- Tabella Oraria ultra-compatta (12+ ore visibili, icona + numero squid, freccia direzione vento) -->
               <section class="bg-slate-900/85 border border-slate-800 rounded-xl overflow-hidden">
                 <div class="px-2 py-1.5 border-b border-slate-800 flex items-center gap-1 overflow-x-auto no-scrollbar">
                   <span class="text-[10px] font-bold uppercase text-slate-300 mr-1 shrink-0">Dettaglio Orario</span>
@@ -1702,7 +1691,6 @@
                 </div>
               </section>
 
-              <!-- FAQ a fine pagina sotto la tabella -->
               <section id="egplm-faq" class="bg-slate-900/85 border border-slate-800 rounded-xl p-2.5 space-y-2">
                 <div class="flex justify-between items-center border-b border-slate-800 pb-1.5">
                   <h2 class="text-[11px] font-bold uppercase text-sky-300">❓ FAQ · Come funziona EGPLM</h2>
@@ -1731,13 +1719,10 @@
                   </details>
                 </div>
               </section>
-
             </main>
           </div>
         </div>
       `;
-
-
 
       const inpCustomName = document.getElementById('inp-custom-name');
       if (inpCustomName) {
@@ -1920,7 +1905,6 @@
         if (!svgEl || !state.hours.length) return;
         const rect = svgEl.getBoundingClientRect();
         if (!rect.width) return;
-        // Map clientX into the [10..350] active horizontal axis of viewBox 360
         const vbX = ((clientX - rect.left) / rect.width) * 360;
         const clampedAxisX = Math.max(10, Math.min(350, vbX));
         const ratioH = (clampedAxisX - 10) / 340;
@@ -2042,7 +2026,6 @@
         const curCenter = map.getCenter();
         const curZoom = map.getZoom();
         if (hostEl && hostEl.firstChild !== map.getContainer()) {
-          // Re-attach existing Leaflet container cleanly without resetting zoom/center
           const lCont = map.getContainer();
           if (lCont && lCont.parentElement !== hostEl) {
             hostEl.appendChild(lCont);
