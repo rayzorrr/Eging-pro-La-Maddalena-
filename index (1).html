@@ -1,0 +1,2089 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060d18" />
+  <title>EGPLM — Eging & Meteo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: #060d18; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .leaflet-container { background: #071324 !important; }
+    .egplm-spot-tip {
+      background: rgba(2, 6, 23, 0.92) !important;
+      color: #f8fafc !important;
+      border: 1px solid rgba(56, 189, 248, 0.7) !important;
+      border-radius: 6px !important;
+      padding: 1px 5px !important;
+      font-size: 10px !important;
+      font-weight: 800 !important;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6) !important;
+    }
+    .egplm-spot-tip::before { border-top-color: rgba(56, 189, 248, 0.7) !important; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+  (function () {
+    const BRIDGE_CENTER = [41.2175, 9.4435];
+    const INITIAL_ZOOM = 12;
+
+    const SPOTS = [];
+
+    const MODELS = [
+      { id: 'meteofrance_seamless', label: 'Windfinder (AROME)' },
+      { id: 'icon_seamless', label: 'ICON Europa' },
+      { id: 'ecmwf_ifs025', label: 'ECMWF Globale' },
+      { id: 'best_match', label: 'Mix Modelli' }
+    ];
+
+    const ISOBATHS = [
+      {
+        depth: '-5m', color: '#38bdf8', dash: [],
+        coords: [
+          [41.2095,9.4055],[41.2085,9.3965],[41.2102,9.3865],[41.2135,9.3788],
+          [41.2205,9.3788],[41.2285,9.3812],[41.2365,9.3868],[41.2442,9.3962],
+          [41.2498,9.4085],[41.2505,9.4215],[41.2472,9.4335],[41.2415,9.4422],
+          [41.2335,9.4435],[41.2245,9.4445],[41.2165,9.4435],[41.2122,9.4335],[41.2108,9.4205]
+        ]
+      },
+      {
+        depth: '-10m', color: '#0ea5e9', dash: [6, 4],
+        coords: [
+          [41.2068,9.4055],[41.2058,9.3945],[41.2082,9.3825],[41.2128,9.3742],
+          [41.2215,9.3742],[41.2315,9.3772],[41.2415,9.3838],[41.2505,9.3955],
+          [41.2558,9.4105],[41.2555,9.4265],[41.2512,9.4395],[41.2435,9.4468],
+          [41.2335,9.4472],[41.2225,9.4472],[41.2135,9.4455],[41.2092,9.4345],[41.2078,9.4195]
+        ]
+      },
+      {
+        depth: '-20m', color: '#2563eb', dash: [3, 4],
+        coords: [
+          [41.2015,9.4055],[41.2008,9.3915],[41.2045,9.3775],[41.2115,9.3675],
+          [41.2225,9.3675],[41.2345,9.3715],[41.2465,9.3795],[41.2565,9.3935],
+          [41.2622,9.4115],[41.2618,9.4305],[41.2565,9.4455],[41.2465,9.4545],
+          [41.2345,9.4555],[41.2215,9.4545],[41.2105,9.4495],[41.2045,9.4365],[41.2022,9.4205]
+        ]
+      },
+      {
+        depth: '-5m', color: '#38bdf8', dash: [],
+        coords: [
+          [41.2225,9.4525],[41.2295,9.4558],[41.2355,9.4618],[41.2382,9.4702],
+          [41.2345,9.4778],[41.2255,9.4812],[41.2145,9.4822],[41.2035,9.4802],
+          [41.1925,9.4745],[41.1838,9.4672],[41.1782,9.4595],[41.1805,9.4518],
+          [41.1885,9.4485],[41.1985,9.4472],[41.2085,9.4468],[41.2175,9.4475]
+        ]
+      },
+      {
+        depth: '-10m', color: '#0ea5e9', dash: [6, 4],
+        coords: [
+          [41.2248,9.4505],[41.2328,9.4548],[41.2398,9.4622],[41.2425,9.4722],
+          [41.2382,9.4818],[41.2275,9.4858],[41.2145,9.4868],[41.2015,9.4848],
+          [41.1885,9.4788],[41.1785,9.4705],[41.1732,9.4608],[41.1765,9.4498],
+          [41.1865,9.4455],[41.1975,9.4442],[41.2085,9.4442],[41.2185,9.4448]
+        ]
+      }
+    ];
+
+    function normalizeDeg(deg) {
+      return (((Number(deg) || 0) % 360) + 360) % 360;
+    }
+
+    function degToCompass(deg) {
+      const d = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+      return d[Math.round(normalizeDeg(deg) / 22.5) % 16];
+    }
+
+    function angleDiff(a, b) {
+      const diff = Math.abs(normalizeDeg(a) - normalizeDeg(b)) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    }
+
+    function windRgbForKn(kn) {
+      if (kn >= 20) return '244, 63, 94';
+      if (kn >= 15) return '251, 146, 60';
+      if (kn >= 10) return '250, 204, 21';
+      if (kn >= 6) return '56, 189, 248';
+      return '16, 185, 129';
+    }
+
+    function windHexForKn(kn) {
+      if (kn >= 20) return '#f43f5e';
+      if (kn >= 15) return '#fb923c';
+      if (kn >= 10) return '#facc15';
+      if (kn >= 6) return '#38bdf8';
+      return '#10b981';
+    }
+
+    function getLightPhase(hNum, isDay) {
+      if (hNum >= 6 && hNum <= 7) return { label: 'Alba', icon: '🌅' };
+      if (hNum >= 17 && hNum <= 19) return { label: 'Tramonto', icon: '🌇' };
+      if (isDay && hNum >= 8 && hNum <= 16) return { label: 'Giorno', icon: '☀️' };
+      return { label: 'Notte', icon: '🌙' };
+    }
+
+    function iconWeather(code, isNight, hNum) {
+      const lp = getLightPhase(hNum, !isNight);
+      if (code === 0) return lp.icon;
+      if (code <= 3) return '⛅';
+      if (code >= 51 && code <= 67) return '🌧️';
+      if (code >= 80) return '🌦️';
+      return !isNight ? '🌤️' : '🌙';
+    }
+
+    function getRomeNowParts() {
+      const fmt = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Rome',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      });
+      const str = fmt.format(new Date()).replace(' ', 'T');
+      return {
+        isoHour: str.slice(0, 13) + ':00',
+        dateStr: str.slice(0, 10),
+        hourNum: parseInt(str.slice(11, 13), 10) || 0
+      };
+    }
+
+    function getRomeNowIdx(times) {
+      if (!times || !times.length) return 0;
+      const nowPrefix = getRomeNowParts().isoHour.slice(0, 13);
+      const i = times.findIndex(t => String(t).slice(0, 13) === nowPrefix);
+      return i >= 0 ? i : 0;
+    }
+
+    function getRomeUtcOffsetString(dateObj = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Rome',
+        timeZoneName: 'shortOffset'
+      }).formatToParts(dateObj);
+      const tzPart = parts.find(p => p.type === 'timeZoneName')?.value || 'GMT+1';
+      const m = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
+      if (!m) return '+01:00';
+      const sign = m[1];
+      const hh = String(parseInt(m[2], 10) || 0).padStart(2, '0');
+      const mm = String(parseInt(m[3] || '0', 10) || 0).padStart(2, '0');
+      return `${sign}${hh}:${mm}`;
+    }
+
+    function buildFallbackHours(spotLat, spotLng) {
+      const now = getRomeNowParts();
+      const base = new Date(now.isoHour + getRomeUtcOffsetString(new Date())).getTime();
+      const list = [];
+      for (let i = 0; i < 96; i++) {
+        const dt = new Date(base + i * 3600000);
+        const romeStr = dt.toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).replace(' ', 'T');
+        const hNum = parseInt(romeStr.slice(11, 13), 10) || 0;
+        const isDay = hNum >= 7 && hNum <= 17 ? 1 : 0;
+        const wind = Math.max(4, Math.round(11 + Math.sin(i * 0.35 + spotLat) * 6 + (i % 3)));
+        const gust = wind + 5;
+        const dir = Math.round((305 + Math.cos(i * 0.25 + spotLng) * 28 + 360) % 360);
+        const rainProb = (i === 5 || i === 6) ? 35 : 0;
+        const rainMm = (i === 5 || i === 6) ? 0.4 : 0;
+        list.push({
+          time: romeStr.slice(0, 16),
+          dateKey: romeStr.slice(0, 10),
+          hour: romeStr.slice(11, 16),
+          day: dt.toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', weekday: 'short', day: '2-digit' }),
+          code: rainProb > 0 ? 51 : (isDay ? 2 : 1),
+          temp: Math.round(15 + Math.sin(i * 0.25) * 3),
+          rainProb,
+          rainMm,
+          wind,
+          gust,
+          dir,
+          pressure: Math.round(1016 + Math.sin(i * 0.14) * 5),
+          clouds: Math.round(25 + Math.abs(Math.cos(i * 0.2)) * 45),
+          isDay,
+          sunrise: '07:15',
+          sunset: '17:10',
+          wave: Number((0.4 + Math.abs(Math.sin(i * 0.3)) * 0.45).toFixed(1)),
+          wavePeriod: Number((5.2 + Math.abs(Math.sin(i * 0.22)) * 2.1).toFixed(1)),
+          curr: Number((0.25 + Math.abs(Math.cos(i * 0.4)) * 0.35).toFixed(2)),
+          currDir: (dir + 90) % 360,
+          sst: 16.8
+        });
+      }
+      return list;
+    }
+
+    function calcTideSolunar(isoStr) {
+      const safeIso = (isoStr && isoStr.length >= 16) ? isoStr.slice(0, 16) : getRomeNowParts().isoHour.slice(0, 16);
+      const dt = new Date(safeIso + ':00' + getRomeUtcOffsetString(new Date()));
+      const days = (dt.getTime() - new Date('2026-01-18T19:52:00Z').getTime()) / 86400000;
+      const ratio = (((days % 29.530588) + 29.530588) % 29.530588) / 29.530588;
+      const illum = Math.round((1 - Math.cos(2 * Math.PI * ratio)) * 50);
+
+      let phaseName = 'Luna Nuova';
+      let phaseEmoji = '🌑';
+      if (ratio >= 0.03 && ratio < 0.22) { phaseName = 'Luna Crescente'; phaseEmoji = '🌒'; }
+      else if (ratio >= 0.22 && ratio < 0.28) { phaseName = 'Primo Quarto'; phaseEmoji = '🌓'; }
+      else if (ratio >= 0.28 && ratio < 0.47) { phaseName = 'Gibbosa Crescente'; phaseEmoji = '🌔'; }
+      else if (ratio >= 0.47 && ratio < 0.53) { phaseName = 'Luna Piena'; phaseEmoji = '🌕'; }
+      else if (ratio >= 0.53 && ratio < 0.72) { phaseName = 'Gibbosa Calante'; phaseEmoji = '🌖'; }
+      else if (ratio >= 0.72 && ratio < 0.78) { phaseName = 'Ultimo Quarto'; phaseEmoji = '🌗'; }
+      else if (ratio >= 0.78 && ratio < 0.97) { phaseName = 'Luna Calante'; phaseEmoji = '🌘'; }
+
+      const offset = (ratio * 24) % 24;
+      const base = new Date(safeIso.slice(0, 10) + 'T00:00:00' + getRomeUtcOffsetString(dt)).getTime();
+      const series = [];
+      const highTimes = [];
+      const lowTimes = [];
+
+      for (let h = 0; h <= 24; h++) {
+        const hrs = (base + h * 3600000) / 3600000;
+        const val = Math.cos((2 * Math.PI * (hrs - offset)) / 12.42) * 0.18
+                    + Math.cos((2 * Math.PI * (hrs - offset * 0.5)) / 24.84) * 0.05;
+        const cm = Math.round(28 + val * 95);
+        const ang = (h - offset + 24) % 24;
+        const isMajor = Math.abs(ang) <= 1.2 || Math.abs(ang - 24) <= 1.2 || Math.abs(ang - 12.4) <= 1.2;
+        const isMinor = Math.abs(ang - 6.2) <= 0.9 || Math.abs(ang - 18.6) <= 0.9;
+        series.push({ h, val, cm, isMajor, isMinor });
+      }
+
+      for (let i = 1; i < 24; i++) {
+        if (series[i].val >= series[i - 1].val && series[i].val > series[i + 1].val) {
+          highTimes.push(String(i).padStart(2, '0') + ':00');
+        }
+        if (series[i].val <= series[i - 1].val && series[i].val < series[i + 1].val) {
+          lowTimes.push(String(i).padStart(2, '0') + ':00');
+        }
+      }
+
+      const curH = parseInt(safeIso.slice(11, 13), 10) || 0;
+      const curPt = series[curH] || series[0];
+      const nxtPt = series[Math.min(24, curH + 1)] || curPt;
+      const trend = Math.abs(nxtPt.val - curPt.val) < 0.008 ? 'Stanca' : nxtPt.val > curPt.val ? 'Montante ↑' : 'Calante ↓';
+      return { illum, phaseName, phaseEmoji, ratio, offset, series, curH, curPt, trend, highTimes: highTimes.slice(0, 2), lowTimes: lowTimes.slice(0, 2) };
+    }
+
+    function evaluateCephalopodConditions(h, spot, tideInfo) {
+      const hNum = parseInt((h.hour || '19:00').slice(0, 2), 10) || 0;
+      const sunRiseH = parseInt((h.sunrise || '07:15').slice(0, 2), 10);
+      const sunSetH = parseInt((h.sunset || '17:10').slice(0, 2), 10);
+      const isDawn = Math.abs(hNum - sunRiseH) <= 1;
+      const isDusk = Math.abs(hNum - sunSetH) <= 1;
+      const isNight = !h.isDay && !isDawn && !isDusk;
+
+      let squid = 46;
+      let cuttle = 44;
+
+      if (isDusk) { squid += 22; cuttle += 15; }
+      else if (isDawn) { squid += 18; cuttle += 14; }
+      else if (isNight) { squid += 12; cuttle += 13; }
+      else { squid -= 15; cuttle -= 6; }
+
+      const gustVal = h.gust || h.wind;
+      const gustDelta = Math.max(0, gustVal - h.wind);
+      if (h.wind >= 22) { squid -= 24; cuttle -= 22; }
+      else if (h.wind >= 17) { squid -= 14; cuttle -= 12; }
+      else if (h.wind >= 5 && h.wind <= 11) { squid += 6; cuttle += 5; }
+      if (gustVal >= 25 || gustDelta >= 8) { squid -= 6; cuttle -= 5; }
+
+      if ((h.rainMm || 0) >= 1.0) { squid -= 6; cuttle -= 5; }
+
+      if (h.wave > 1.2) { squid -= 14; cuttle -= 16; }
+      else if (h.wave >= 0.2 && h.wave <= 0.7) { squid += 5; cuttle += 5; }
+
+      if (h.curr >= 0.2 && h.curr <= 0.75) { squid += 6; cuttle += 4; }
+
+      if (spot && spot.hasShorelineFacing && typeof spot.openFacingDeg === 'number') {
+        const faceDiff = angleDiff(h.dir, spot.openFacingDeg);
+        if (faceDiff < 55 && h.wind >= 12) { squid -= 12; cuttle -= 14; }
+        else if (faceDiff > 125 && h.wind <= 16) { squid += 6; cuttle += 7; }
+      }
+
+      if (tideInfo) {
+        if (tideInfo.trend.includes('Montante')) { squid += 6; cuttle += 5; }
+        if (tideInfo.curPt && tideInfo.curPt.isMajor) { squid += 8; cuttle += 6; }
+      }
+
+      squid = Math.max(5, Math.min(98, Math.round(squid)));
+      cuttle = Math.max(5, Math.min(96, Math.round(cuttle)));
+      const stars = squid >= 80 ? 5 : squid >= 66 ? 4 : squid >= 48 ? 3 : squid >= 28 ? 2 : 1;
+
+      return { squid, cuttle, stars };
+    }
+
+    const STORAGE_KEY_SPOTS = 'egplm_custom_spots_v39';
+    const STORAGE_KEY_ACTIVE = 'egplm_active_spot_v39';
+    let _memorySpotsFallback = [];
+
+    function normalizeSavedSpotList(arr) {
+      if (!Array.isArray(arr)) return [];
+      const seenIds = new Set();
+      const seenCoords = new Set();
+      const out = [];
+      for (const item of arr) {
+        if (!item || typeof item !== 'object') continue;
+        const lat = Number(item.lat);
+        const lng = Number(item.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const cleanLat = Number(lat.toFixed(4));
+        const cleanLng = Number(lng.toFixed(4));
+        const cleanName = String(item.name || '').trim() || `Punto ${cleanLat.toFixed(3)}, ${cleanLng.toFixed(3)}`;
+        const coordKey = `${cleanLat.toFixed(4)}:${cleanLng.toFixed(4)}:${cleanName.toLowerCase()}`;
+        if (seenCoords.has(coordKey)) continue;
+        let id = String(item.id || ('custom-' + cleanLat.toFixed(4) + '-' + cleanLng.toFixed(4)));
+        if (seenIds.has(id)) {
+          id = id + '-' + (out.length + 1);
+        }
+        seenIds.add(id);
+        seenCoords.add(coordKey);
+        out.push({
+          id,
+          name: cleanName,
+          lat: cleanLat,
+          lng: cleanLng,
+          openFacingDeg: Number.isFinite(Number(item.openFacingDeg)) ? Number(item.openFacingDeg) : inferFacingFromBridge(cleanLat, cleanLng),
+          depth: String(item.depth || '3-14m'),
+          bottom: String(item.bottom || 'Punto salvato da te'),
+          notes: String(item.notes || 'Punto personalizzato salvato sul dispositivo.'),
+          isCustom: true
+        });
+      }
+      return out;
+    }
+
+    function readFromWindowName() {
+      try {
+        if (!window.name || !window.name.includes('EGPLM_STATE:')) return null;
+        const idx = window.name.indexOf('EGPLM_STATE:');
+        const jsonPart = window.name.slice(idx + 'EGPLM_STATE:'.length);
+        return JSON.parse(jsonPart);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeToWindowName(spotsArr, activeSpotId) {
+      try {
+        const payload = JSON.stringify({ spots: spotsArr, active: activeSpotId || '' });
+        if (payload.length < 180000) {
+          window.name = 'EGPLM_STATE:' + payload;
+        }
+      } catch (e) {}
+    }
+
+    function loadCustomSpots() {
+      let parsed = [];
+      try {
+        const rawLocal = localStorage.getItem(STORAGE_KEY_SPOTS);
+        if (rawLocal) {
+          const d = JSON.parse(rawLocal);
+          if (Array.isArray(d)) parsed = d;
+        }
+      } catch (e) {}
+
+      if (!parsed.length) {
+        for (const oldKey of ['egplm_custom_spots_v33', 'egplm_custom_spots_v19']) {
+          try {
+            const rawLegacy = localStorage.getItem(oldKey);
+            if (rawLegacy) {
+              const dLeg = JSON.parse(rawLegacy);
+              if (Array.isArray(dLeg) && dLeg.length) {
+                parsed = dLeg;
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (!parsed.length) {
+        const wn = readFromWindowName();
+        if (wn && Array.isArray(wn.spots)) {
+          parsed = wn.spots;
+        }
+      }
+
+      if (!parsed.length && Array.isArray(_memorySpotsFallback) && _memorySpotsFallback.length) {
+        parsed = _memorySpotsFallback;
+      }
+
+      const norm = normalizeSavedSpotList(parsed);
+      _memorySpotsFallback = norm;
+      if (norm.length) {
+        try {
+          localStorage.setItem(STORAGE_KEY_SPOTS, JSON.stringify(norm));
+        } catch (e) {}
+      }
+      return norm;
+    }
+
+    function saveCustomSpots(arr) {
+      const norm = normalizeSavedSpotList(arr);
+      _memorySpotsFallback = norm;
+      const serialized = JSON.stringify(norm);
+      try {
+        localStorage.setItem(STORAGE_KEY_SPOTS, serialized);
+      } catch (e) {}
+      try {
+        localStorage.setItem('egplm_custom_spots_v33', serialized);
+      } catch (e) {}
+      writeToWindowName(norm, state ? state.spotId : '');
+    }
+
+    function loadSavedActiveSpotId() {
+      try {
+        const lsVal = localStorage.getItem(STORAGE_KEY_ACTIVE);
+        if (lsVal) return String(lsVal);
+      } catch (e) {}
+      const wn = readFromWindowName();
+      if (wn && wn.active) return String(wn.active);
+      return '';
+    }
+
+    function saveActiveSpotId(spotId) {
+      const idStr = String(spotId || '');
+      try {
+        localStorage.setItem(STORAGE_KEY_ACTIVE, idStr);
+      } catch (e) {}
+      writeToWindowName(state ? state.customSpots : _memorySpotsFallback, idStr);
+    }
+
+    const _initialCustomSpots = loadCustomSpots();
+    const _initialActiveId = loadSavedActiveSpotId();
+    const _matchedInitialSpot = _initialCustomSpots.find(s => s.id === _initialActiveId) || _initialCustomSpots[0] || null;
+
+    const state = {
+      spotId: _matchedInitialSpot ? _matchedInitialSpot.id : 'custom-pin',
+      model: 'meteofrance_seamless',
+      hours: buildFallbackHours(
+        _matchedInitialSpot ? _matchedInitialSpot.lat : BRIDGE_CENTER[0],
+        _matchedInitialSpot ? _matchedInitialSpot.lng : BRIDGE_CENTER[1]
+      ),
+      selIdx: 0,
+      filtersOpen: false,
+      windOpen: false,
+      egiOpen: true,
+      isPlaying: false,
+      customSpots: _initialCustomSpots,
+      customPin: _matchedInitialSpot ? null : {
+        lat: BRIDGE_CENTER[0],
+        lng: BRIDGE_CENTER[1],
+        name: 'Tocca sulla mappa per salvare un punto'
+      },
+      savePinOpen: false,
+      _customSpotName: '',
+      _spotStatusMsg: '',
+      _cloudOpen: false,
+      _cloudSyncing: false,
+      cloudConfig: (() => {
+        const DEFAULT_RTDB_URL = 'https://eging-lm-default-rtdb.europe-west1.firebasedatabase.app';
+        try {
+          const raw = localStorage.getItem('egplm_cloud_cfg_v40');
+          if (raw) {
+            const d = JSON.parse(raw);
+            return {
+              dbUrl: typeof d?.dbUrl === 'string' ? d.dbUrl.trim().replace(/\/+$/, '') : DEFAULT_RTDB_URL,
+              groupCode: String(d?.groupCode || 'egplm-amici').trim() || 'egplm-amici'
+            };
+          }
+          return { dbUrl: DEFAULT_RTDB_URL, groupCode: 'egplm-amici' };
+        } catch (e) {
+          return { dbUrl: DEFAULT_RTDB_URL, groupCode: 'egplm-amici' };
+        }
+      })(),
+      _playTimer: null,
+      _userPickedHour: false,
+      layers: { wind: true, bestSpots: false, bath: false, currents: false }
+    };
+    state.selIdx = getRomeNowIdx(state.hours.map(h => h.time));
+
+    let map = null;
+    let canvas = null;
+    let spotsLayerGroup = null;
+    let animRaf = null;
+    let elapsedSec = 0;
+
+    function getAllSpots() {
+      return [...SPOTS, ...(state.customSpots || [])];
+    }
+
+    function inferFacingFromBridge(lat, lng) {
+      const dLat = lat - BRIDGE_CENTER[0];
+      const dLng = lng - BRIDGE_CENTER[1];
+      return Math.round(((Math.atan2(dLng, dLat) * 180) / Math.PI + 360) % 360);
+    }
+
+    function getActiveSpot() {
+      if (state.customPin && Number.isFinite(state.customPin.lat) && Number.isFinite(state.customPin.lng)) {
+        const facing = inferFacingFromBridge(state.customPin.lat, state.customPin.lng);
+        return {
+          id: 'custom-pin',
+          name: (state.customPin.name || '').trim() || `Punto ${state.customPin.lat.toFixed(3)}°N, ${state.customPin.lng.toFixed(3)}°E`,
+          lat: state.customPin.lat,
+          lng: state.customPin.lng,
+          openFacingDeg: facing,
+          depth: '3-14m',
+          bottom: 'Punto scelto su mappa',
+          notes: 'Coordinate personalizzate scelte da te.'
+        };
+      }
+      const all = getAllSpots();
+      const found = all.find(s => s.id === state.spotId);
+      if (found) return found;
+      if (all.length > 0) return all[0];
+      return {
+        id: 'default-map-center',
+        name: `Mappa ${BRIDGE_CENTER[0].toFixed(3)}°N, ${BRIDGE_CENTER[1].toFixed(3)}°E`,
+        lat: BRIDGE_CENTER[0],
+        lng: BRIDGE_CENTER[1],
+        openFacingDeg: 180,
+        depth: '3-14m',
+        bottom: 'Punto su mappa',
+        notes: 'Tocca la mappa per posizionare e salvare un punto.'
+      };
+    }
+
+    function getActiveHour() {
+      return state.hours[state.selIdx] || state.hours[0];
+    }
+
+    function drawOverlay(timeSec) {
+      if (!map || !canvas) return;
+      const sz = map.getSize();
+      if (!sz || sz.x < 10 || sz.y < 10) return;
+      if (canvas.width !== sz.x || canvas.height !== sz.y) {
+        canvas.width = sz.x;
+        canvas.height = sz.y;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cur = getActiveHour();
+      const tide = calcTideSolunar(cur.time);
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // 1. Filtro vento uniforme al 35% su tutta la mappa in base all'ora attiva
+      if (state.layers.wind) {
+        const rgb = windRgbForKn(cur.wind);
+        ctx.fillStyle = `rgba(${rgb}, 0.17)`;
+        ctx.fillRect(0, 0, w, h);
+
+        // Particelle flusso vento
+        ctx.save();
+        const flowDeg = normalizeDeg((Number(cur.dir) || 0) + 180);
+        const rad = (flowDeg * Math.PI) / 180;
+        const vx = Math.sin(rad);
+        const vy = -Math.cos(rad);
+        const speedPx = Math.max(34, Math.min(145, 30 + cur.wind * 4.5));
+        const lineLen = Math.max(26, Math.min(58, 24 + cur.wind * 1.2));
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 3.2;
+
+        for (let i = 0; i < 24; i++) {
+          const baseX = ((i * 157 + 26) % Math.max(1, w - 24)) + 12;
+          const baseY = ((i * 101 + 38) % Math.max(1, h - 60)) + 16;
+          const drift = (timeSec * speedPx + i * 35) % (Math.max(w, h) + 70);
+          const hx = (((baseX + vx * drift) % (w + 30)) + (w + 30)) % (w + 30) - 15;
+          const hy = (((baseY + vy * drift) % (h + 30)) + (h + 30)) % (h + 30) - 15;
+          const tx = hx - vx * lineLen;
+          const ty = hy - vy * lineLen;
+
+          const grad = ctx.createLinearGradient(tx, ty, hx, hy);
+          grad.addColorStop(0, 'rgba(255,255,255,0.04)');
+          grad.addColorStop(1, 'rgba(255,255,255,0.82)');
+          ctx.strokeStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(hx, hy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2. Batimetria
+      if (state.layers.bath) {
+        ctx.save();
+        ctx.font = '700 10px sans-serif';
+        for (const iso of ISOBATHS) {
+          const pts = iso.coords.map(c => map.latLngToContainerPoint(c)).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+          if (pts.length < 2) continue;
+          ctx.beginPath();
+          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.setLineDash(iso.dash || []);
+          ctx.strokeStyle = iso.color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          const lp = pts[Math.floor(pts.length * 0.35)];
+          if (lp) {
+            ctx.fillStyle = 'rgba(2,6,23,0.85)';
+            ctx.fillRect(lp.x - 16, lp.y - 8, 32, 13);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(iso.depth, lp.x - 11, lp.y + 1.5);
+          }
+        }
+        ctx.restore();
+      }
+
+      // 3. Correnti marine
+      if (state.layers.currents) {
+        ctx.save();
+        const cDeg = normalizeDeg(cur.currDir ?? 115);
+        const cRad = (cDeg * Math.PI) / 180;
+        const cx = Math.sin(cRad);
+        const cy = -Math.cos(cRad);
+        const cSpeed = Math.max(14, Math.min(68, 12 + (cur.curr || 0.3) * 42));
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.0;
+        for (let i = 0; i < 14; i++) {
+          const bx = ((i * 163 + 30) % Math.max(1, w - 24)) + 12;
+          const by = ((i * 113 + 44) % Math.max(1, h - 60)) + 16;
+          const drift = (timeSec * cSpeed + i * 41) % (Math.max(w, h) + 60);
+          const hx = (((bx + cx * drift) % (w + 30)) + (w + 30)) % (w + 30) - 15;
+          const hy = (((by + cy * drift) % (h + 30)) + (h + 30)) % (h + 30) - 15;
+          ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+          ctx.beginPath();
+          ctx.moveTo(hx - cx * 22, hy - cy * 22);
+          ctx.lineTo(hx, hy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 4. Migliori Spot Ora
+      if (state.layers.bestSpots) {
+        ctx.save();
+        const ranked = getAllSpots().map(sp => {
+          const ev = evaluateCephalopodConditions(cur, sp, tide);
+          return { sp, score: ev.squid, stars: ev.stars };
+        }).sort((a, b) => b.score - a.score);
+
+        ranked.forEach((item, idx) => {
+          const pt = map.latLngToContainerPoint([item.sp.lat, item.sp.lng]);
+          if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+          const isTop3 = idx < 3;
+          const fill = idx === 0 ? '#10b981' : idx === 1 ? '#38bdf8' : idx === 2 ? '#f59e0b' : '#64748b';
+          const r = isTop3 ? 11 : 7;
+
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.font = '800 9px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#020617';
+          ctx.fillText(isTop3 ? `#${idx + 1}` : `${item.stars}`, pt.x, pt.y + 0.5);
+
+          if (isTop3) {
+            const label = `#${idx + 1} ${item.sp.name} ${item.score}%`;
+            ctx.font = '700 10px sans-serif';
+            const tw = ctx.measureText(label).width;
+            const bx = pt.x - tw * 0.5 - 4;
+            const by = pt.y - r - 17;
+            ctx.fillStyle = 'rgba(2,6,23,0.9)';
+            ctx.fillRect(bx, by, tw + 8, 14);
+            ctx.strokeStyle = fill;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx, by, tw + 8, 14);
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(label, bx + 4, by + 10.5);
+          }
+        });
+        ctx.restore();
+      }
+    }
+
+    function ensureMapHostInSlot() {
+      const slot = document.getElementById('map-slot');
+      if (!slot) return null;
+      let host = document.getElementById('egplm-map-host');
+      if (!host) {
+        host = document.createElement('div');
+        host.id = 'egplm-map-host';
+        host.style.width = '100%';
+        host.style.height = '100%';
+        host.style.position = 'relative';
+        host.style.zIndex = '10';
+      }
+      if (host.parentElement !== slot) {
+        slot.appendChild(host);
+      }
+      return host;
+    }
+
+    function initMap() {
+      const mapEl = ensureMapHostInSlot();
+      canvas = document.getElementById('egplm-canvas');
+      if (!mapEl || typeof L === 'undefined') return;
+
+      map = L.map(mapEl, {
+        center: BRIDGE_CENTER,
+        zoom: INITIAL_ZOOM,
+        zoomControl: false,
+        dragging: true,
+        touchZoom: true,
+        tap: false,
+        fadeAnimation: false
+      });
+
+      const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Esri HD Satellite',
+        maxNativeZoom: 18,
+        maxZoom: 18,
+        errorTileUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        keepBuffer: 3
+      });
+      satLayer.on('tileerror', (ev) => {
+        if (ev && ev.tile) {
+          ev.tile.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        }
+      });
+      satLayer.addTo(map);
+
+      const labelsLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', {
+        attribution: 'CARTO',
+        subdomains: 'abcd',
+        maxNativeZoom: 18,
+        maxZoom: 18,
+        errorTileUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        opacity: 0.78,
+        pane: 'overlayPane'
+      });
+      labelsLayer.on('tileerror', (ev) => {
+        if (ev && ev.tile) {
+          ev.tile.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        }
+      });
+      labelsLayer.addTo(map);
+
+      spotsLayerGroup = L.layerGroup().addTo(map);
+      syncMapMarker();
+
+      map.on('click', (e) => {
+        if (!e || !e.latlng) return;
+        const clickLat = Number(e.latlng.lat.toFixed(4));
+        const clickLng = Number(e.latlng.lng.toFixed(4));
+        const all = getAllSpots();
+        let nearest = null;
+        let bestD = Infinity;
+        for (const s of all) {
+          const d = Math.hypot((s.lat - clickLat) * 111, (s.lng - clickLng) * 84);
+          if (d < bestD) { bestD = d; nearest = s; }
+        }
+        if (nearest && bestD < 0.14) {
+          state.customPin = null;
+          state.savePinOpen = false;
+          state.spotId = nearest.id;
+        } else {
+          state.customPin = {
+            lat: clickLat,
+            lng: clickLng,
+            name: `Punto ${clickLat.toFixed(3)}, ${clickLng.toFixed(3)}`
+          };
+          state.spotId = 'custom-pin';
+          state.savePinOpen = true;
+          state._customSpotName = '';
+        }
+        renderUI();
+        fetchWeatherForSpot();
+      });
+
+      map.on('move zoom', () => drawOverlay(elapsedSec));
+
+      let last = performance.now();
+      const loop = (now) => {
+        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+        last = now;
+        elapsedSec += dt;
+        drawOverlay(elapsedSec);
+        animRaf = requestAnimationFrame(loop);
+      };
+      animRaf = requestAnimationFrame(loop);
+    }
+
+    function syncMapMarker() {
+      if (!map || !spotsLayerGroup || typeof L === 'undefined') return;
+      spotsLayerGroup.clearLayers();
+      const activeSp = getActiveSpot();
+      const all = getAllSpots();
+
+      all.forEach((s) => {
+        const isSelected = !state.customPin && s.id === activeSp.id;
+        const isCustom = Boolean(s.isCustom);
+        const cm = L.circleMarker([s.lat, s.lng], {
+          radius: isSelected ? 8.5 : 6,
+          color: isSelected ? '#ffffff' : (isCustom ? '#fde047' : '#e0f2fe'),
+          weight: isSelected ? 2.6 : 1.8,
+          fillColor: isSelected ? '#0ea5e9' : (isCustom ? '#f59e0b' : '#10b981'),
+          fillOpacity: isSelected ? 1 : 0.9
+        });
+
+        cm.bindTooltip(s.name, {
+          permanent: isSelected,
+          direction: 'top',
+          offset: [0, -6],
+          className: 'egplm-spot-tip'
+        });
+
+        cm.on('click', (ev) => {
+          if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+          state.customPin = null;
+          state.savePinOpen = false;
+          state.spotId = s.id;
+          syncMapMarker();
+          renderUI();
+          fetchWeatherForSpot();
+        });
+
+        cm.addTo(spotsLayerGroup);
+      });
+
+      if (state.customPin && Number.isFinite(state.customPin.lat) && Number.isFinite(state.customPin.lng)) {
+        const pinMarker = L.circleMarker([state.customPin.lat, state.customPin.lng], {
+          radius: 8.5,
+          color: '#ffffff',
+          weight: 2.6,
+          fillColor: '#f43f5e',
+          fillOpacity: 1
+        });
+        pinMarker.bindTooltip(activeSp.name, {
+          permanent: true,
+          direction: 'top',
+          offset: [0, -6],
+          className: 'egplm-spot-tip'
+        });
+        pinMarker.addTo(spotsLayerGroup);
+      }
+
+      drawOverlay(elapsedSec);
+    }
+
+    let _fetchReqId = 0;
+
+    function fetchJsonWithRetry(url, retries = 2, timeoutMs = 8000) {
+      const attempt = (left) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(r => {
+            if (timer) clearTimeout(timer);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .catch(err => {
+            if (timer) clearTimeout(timer);
+            if (left > 0) {
+              return new Promise(res => setTimeout(res, 650)).then(() => attempt(left - 1));
+            }
+            return null;
+          });
+      };
+      return attempt(retries);
+    }
+
+    function saveCloudConfig(cfg) {
+      const clean = {
+        dbUrl: String(cfg?.dbUrl || '').trim().replace(/\/+$/, ''),
+        groupCode: (String(cfg?.groupCode || 'egplm-amici').trim() || 'egplm-amici').replace(/[^a-zA-Z0-9_-]/g, '-')
+      };
+      state.cloudConfig = clean;
+      try {
+        localStorage.setItem('egplm_cloud_cfg_v40', JSON.stringify(clean));
+      } catch (e) {}
+      return clean;
+    }
+
+    function getFirebaseSpotsEndpoint() {
+      const dbUrl = (state.cloudConfig?.dbUrl || '').trim().replace(/\/+$/, '');
+      const grp = (state.cloudConfig?.groupCode || 'egplm-amici').trim().replace(/[^a-zA-Z0-9_-]/g, '-') || 'egplm-amici';
+      if (!dbUrl || !/^https:\/\//i.test(dbUrl)) return '';
+      return `${dbUrl}/egplm_groups/${encodeURIComponent(grp)}/spots.json`;
+    }
+
+    function pullCloudSpotsOnce() {
+      const ep = getFirebaseSpotsEndpoint();
+      if (!ep) return Promise.resolve(null);
+      return fetch(ep, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data) return [];
+          if (Array.isArray(data)) return normalizeSavedSpotList(data);
+          if (typeof data === 'object') return normalizeSavedSpotList(Object.values(data));
+          return [];
+        })
+        .catch(() => null);
+    }
+
+    function pushCloudSpotsOnce(spotsArr) {
+      const ep = getFirebaseSpotsEndpoint();
+      if (!ep) return Promise.resolve(false);
+      const compact = normalizeSavedSpotList(spotsArr).map(s => ({
+        id: s.id,
+        name: s.name,
+        lat: s.lat,
+        lng: s.lng
+      }));
+      return fetch(ep, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(compact)
+      })
+        .then(r => r.ok)
+        .catch(() => false);
+    }
+
+    function syncCloudSpots(pushLocal = true) {
+      const ep = getFirebaseSpotsEndpoint();
+      if (!ep || state._cloudSyncing) return;
+      state._cloudSyncing = true;
+      pullCloudSpotsOnce().then(remoteSpots => {
+        if (Array.isArray(remoteSpots)) {
+          const merged = normalizeSavedSpotList([...(state.customSpots || []), ...remoteSpots]);
+          state.customSpots = merged;
+          saveCustomSpots(merged);
+          if (pushLocal) {
+            return pushCloudSpotsOnce(merged).then(ok => {
+              state._cloudSyncing = false;
+              state._spotStatusMsg = merged.length > 0
+                ? (ok ? `Sincronizzati ${merged.length} punti su ${state.cloudConfig.groupCode}.` : `Caricati ${merged.length} punti dal Cloud.`)
+                : '';
+              syncMapMarker();
+              renderUI();
+            });
+          }
+          state._cloudSyncing = false;
+          state._spotStatusMsg = `Punti aggiornati dal Cloud (${merged.length}).`;
+          syncMapMarker();
+          renderUI();
+        } else {
+          state._cloudSyncing = false;
+          state._spotStatusMsg = 'Impossibile raggiungere il Cloud (controlla URL o regole DB).';
+          renderUI();
+        }
+      });
+    }
+
+    function fetchWeatherForSpot() {
+      const reqId = ++_fetchReqId;
+      const sp = getActiveSpot();
+      const prevTime = getActiveHour()?.time || null;
+      const windModel = state.model || 'meteofrance_seamless';
+      const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,is_day&daily=sunrise,sunset&wind_speed_unit=kn&timezone=Europe%2FRome&forecast_days=4&models=${windModel}`;
+      const rainConsensusUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=precipitation_probability,precipitation,weather_code&timezone=Europe%2FRome&forecast_days=4&models=best_match`;
+      const mUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${sp.lat}&longitude=${sp.lng}&hourly=wave_height,wave_period,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&timezone=Europe%2FRome&forecast_days=4`;
+
+      Promise.all([
+        fetchJsonWithRetry(wUrl, 2, 8000),
+        fetchJsonWithRetry(rainConsensusUrl, 1, 7000),
+        fetchJsonWithRetry(mUrl, 1, 7000)
+      ]).then(([wd, rd, md]) => {
+        if (reqId !== _fetchReqId) return;
+        if (!wd || !wd.hourly || !Array.isArray(wd.hourly.time) || !wd.hourly.time.length) {
+          // Fallback automatico al modello best_match se il modello scelto risponde vuoto
+          if (state.model !== 'best_match') {
+            state.model = 'best_match';
+            fetchWeatherForSpot();
+          }
+          return;
+        }
+        const sunMap = new Map();
+        if (wd.daily && Array.isArray(wd.daily.time)) {
+          wd.daily.time.forEach((dStr, idx) => {
+            sunMap.set(String(dStr).slice(0, 10), {
+              sunrise: wd.daily.sunrise?.[idx] ? String(wd.daily.sunrise[idx]).slice(11, 16) : '07:15',
+              sunset: wd.daily.sunset?.[idx] ? String(wd.daily.sunset[idx]).slice(11, 16) : '17:10'
+            });
+          });
+        }
+
+        const marineIdxByTime = new Map();
+        if (md && md.hourly && Array.isArray(md.hourly.time)) {
+          md.hourly.time.forEach((mt, mIdx) => {
+            marineIdxByTime.set(String(mt).slice(0, 13), mIdx);
+          });
+        }
+
+        let lastValidDir = (state.hours && state.hours[state.selIdx] && typeof state.hours[state.selIdx].dir === 'number') ? normalizeDeg(state.hours[state.selIdx].dir) : 300;
+        const list = wd.hourly.time.slice(0, 96).map((t, i) => {
+          const dKey = String(t).slice(0, 10);
+          const tPrefix = String(t).slice(0, 13);
+          const mIdx = marineIdxByTime.has(tPrefix) ? marineIdxByTime.get(tPrefix) : i;
+          const sun = sunMap.get(dKey) || { sunrise: '07:15', sunset: '17:10' };
+          const windVal = Math.round(typeof wd.hourly.wind_speed_10m?.[i] === 'number' ? wd.hourly.wind_speed_10m[i] : 8);
+          const gustVal = Math.max(windVal, Math.round(typeof wd.hourly.wind_gusts_10m?.[i] === 'number' ? wd.hourly.wind_gusts_10m[i] : windVal + 4));
+          const rawWave = md?.hourly?.wave_height?.[mIdx];
+          const waveVal = Number((typeof rawWave === 'number' && !Number.isNaN(rawWave) ? Math.max(0, rawWave) : 0.3).toFixed(1));
+          const rawCurr = md?.hourly?.ocean_current_velocity?.[mIdx];
+          const currKn = (typeof rawCurr === 'number' && !Number.isNaN(rawCurr))
+            ? Number((Math.max(0, rawCurr) * 1.94384).toFixed(2))
+            : Number((0.12 + Math.min(0.45, windVal * 0.012)).toFixed(2));
+          const rainIdxByTime = new Map();
+          if (rd && rd.hourly && Array.isArray(rd.hourly.time)) {
+            rd.hourly.time.forEach((rt, rIdx) => {
+              rainIdxByTime.set(String(rt).slice(0, 13), rIdx);
+            });
+          }
+          const rIdx = rainIdxByTime.has(tPrefix) ? rainIdxByTime.get(tPrefix) : i;
+          const windMm = typeof wd.hourly.precipitation?.[i] === 'number' ? wd.hourly.precipitation[i] : 0;
+          const consMm = typeof rd?.hourly?.precipitation?.[rIdx] === 'number' ? rd.hourly.precipitation[rIdx] : windMm;
+          const mm = Number(Math.max(windMm, consMm).toFixed(1));
+
+          const windProb = typeof wd.hourly.precipitation_probability?.[i] === 'number' ? wd.hourly.precipitation_probability[i] : 0;
+          const consProb = typeof rd?.hourly?.precipitation_probability?.[rIdx] === 'number' ? rd.hourly.precipitation_probability[rIdx] : windProb;
+          const blendedProb = Math.round(windProb * 0.35 + consProb * 0.65);
+          const rainProb = blendedProb > 0 ? blendedProb : (mm >= 0.1 ? 35 : 0);
+
+          const windCode = wd.hourly.weather_code?.[i];
+          const consCode = rd?.hourly?.weather_code?.[rIdx];
+          const resolvedCode = (typeof consCode === 'number' && consCode >= 51)
+            ? consCode
+            : (typeof windCode === 'number' ? windCode : (consCode ?? 1));
+
+          return {
+            time: String(t).slice(0, 16),
+            dateKey: dKey,
+            hour: String(t).slice(11, 16),
+            day: new Date(String(t).slice(0, 16) + ':00').toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit' }),
+            code: resolvedCode,
+            temp: Math.round(wd.hourly.temperature_2m?.[i] ?? 15),
+            rainProb,
+            rainMm: mm,
+            wind: windVal,
+            gust: gustVal,
+            dir: (() => {
+              const rawDir = wd.hourly.wind_direction_10m?.[i];
+              if (typeof rawDir === 'number' && !Number.isNaN(rawDir)) {
+                lastValidDir = normalizeDeg(rawDir);
+                return lastValidDir;
+              }
+              return lastValidDir;
+            })(),
+            pressure: Math.round(wd.hourly.pressure_msl?.[i] ?? 1016),
+            clouds: Math.round(wd.hourly.cloud_cover?.[i] ?? 20),
+            isDay: wd.hourly.is_day?.[i] ?? 1,
+            sunrise: sun.sunrise,
+            sunset: sun.sunset,
+            wave: waveVal,
+            wavePeriod: Number((md?.hourly?.wave_period?.[mIdx] ?? 5.2).toFixed(1)),
+            curr: currKn,
+            currDir: md?.hourly?.ocean_current_direction?.[mIdx] ?? ((wd.hourly.wind_direction_10m?.[i] ?? 300) + 90) % 360,
+            sst: Number((md?.hourly?.sea_surface_temperature?.[mIdx] ?? 16.5).toFixed(1))
+          };
+        });
+
+        state.hours = list;
+        if (prevTime && state._userPickedHour) {
+          const foundIdx = list.findIndex(x => x.time.slice(0, 13) === prevTime.slice(0, 13));
+          state.selIdx = foundIdx >= 0 ? foundIdx : getRomeNowIdx(list.map(x => x.time));
+        } else {
+          state.selIdx = getRomeNowIdx(list.map(x => x.time));
+        }
+        renderUI();
+      });
+    }
+
+    function stopPlayTimeline() {
+      state.isPlaying = false;
+      if (state._playTimer) {
+        clearInterval(state._playTimer);
+        state._playTimer = null;
+      }
+    }
+
+    function togglePlayTimeline() {
+      if (state.isPlaying) {
+        stopPlayTimeline();
+        renderUI();
+        return;
+      }
+      if (!state.hours.length) return;
+      state.isPlaying = true;
+      state._userPickedHour = true;
+      if (state._playTimer) clearInterval(state._playTimer);
+      state._playTimer = setInterval(() => {
+        if (!state.hours.length) return;
+        const nextIdx = (state.selIdx + 1) % Math.min(96, state.hours.length);
+        state.selIdx = nextIdx;
+        renderUI();
+      }, 950);
+      renderUI();
+    }
+
+    function selectHour(newIdx, fromUser = true) {
+      if (!state.hours.length) return;
+      const clamped = Math.max(0, Math.min(state.hours.length - 1, newIdx));
+      const changed = clamped !== state.selIdx;
+      if (fromUser) {
+        stopPlayTimeline();
+        state._userPickedHour = true;
+      }
+      state.selIdx = clamped;
+      if (changed || fromUser) {
+        renderUI();
+      }
+    }
+
+    function buildDayGroups(sp) {
+      const m = new Map();
+      state.hours.forEach((h, idx) => {
+        const dk = h.dateKey || String(h.time).slice(0, 10);
+        if (!m.has(dk)) m.set(dk, { dateKey: dk, label: h.day, startIdx: idx, items: [] });
+        m.get(dk).items.push({ h, idx });
+      });
+      return Array.from(m.values()).slice(0, 4).map((g, dIdx) => {
+        let bestIdx = g.startIdx;
+        let bestStars = -1;
+        let bestScore = -1;
+        let minW = 999;
+        let maxW = -1;
+        let peakWindH = g.items[0]?.h || null;
+
+        // Trova il cambiamento di vento più significativo della giornata (rotazione direzione o salto di intensità)
+        let bestTransition = null;
+        let bestTransitionWeight = 0;
+
+        g.items.forEach(({ h, idx }, i) => {
+          const ev = evaluateCephalopodConditions(h, sp, calcTideSolunar(h.time));
+          const calmBonus = h.wind < 19 ? 4 : -10;
+          const adjScore = ev.squid + calmBonus;
+          if (adjScore > bestScore) { bestScore = adjScore; bestStars = ev.stars; bestIdx = idx; }
+          if (h.wind < minW) minW = h.wind;
+          if (h.wind > maxW || (h.wind === maxW && peakWindH && (h.gust || 0) > (peakWindH.gust || 0))) {
+            maxW = h.wind;
+            peakWindH = h;
+          }
+
+          // Confronta finestra prima vs dopo entro 3-5 ore per individuare il momento esatto della svolta
+          for (let step = 1; step <= 4 && i + step < g.items.length; step++) {
+            const nextItem = g.items[i + step];
+            const h2 = nextItem.h;
+            const dirJump = angleDiff(h.dir, h2.dir);
+            const knDiff = h2.wind - h.wind;
+            const absKnDiff = Math.abs(knDiff);
+            const activeWind = Math.max(h.wind, h2.wind);
+
+            let weight = 0;
+            let kind = 'steady';
+            if (dirJump >= 60 && activeWind >= 9) {
+              weight = dirJump * 1.2 + activeWind * 2;
+              kind = 'rotation';
+            } else if (absKnDiff >= 8 && activeWind >= 12) {
+              weight = absKnDiff * 9 + activeWind;
+              kind = knDiff > 0 ? 'surge' : 'drop';
+            }
+
+            if (weight > bestTransitionWeight) {
+              bestTransitionWeight = weight;
+              // Punto centrale/svolta della transizione
+              const turnItem = g.items[Math.min(g.items.length - 1, i + Math.ceil(step / 2))];
+              bestTransition = {
+                kind,
+                turnIdx: turnItem.idx,
+                turnHour: (turnItem.h.hour || '12:00').slice(0, 2) + 'h',
+                fromDir: h.dir,
+                toDir: h2.dir,
+                fromKn: h.wind,
+                toKn: h2.wind,
+                dirJump
+              };
+            }
+          }
+        });
+
+        const safeMinW = minW === 999 ? 0 : minW;
+        const safeMaxW = maxW < 0 ? 0 : maxW;
+
+        return {
+          ...g,
+          shortTitle: dIdx === 0 ? 'Oggi' : dIdx === 1 ? 'Domani' : g.label,
+          bestIdx,
+          bestStars,
+          minWind: safeMinW,
+          maxWind: safeMaxW,
+          peakWindDir: peakWindH ? peakWindH.dir : 0,
+          transition: bestTransition
+        };
+      });
+    }
+
+    function buildWindAlert(cur, sp) {
+      const near3 = state.hours.slice(state.selIdx + 1, state.selIdx + 4);
+      for (const h of near3) {
+        const jump = angleDiff(h.dir, cur.dir);
+        if (h.wind >= 20 && cur.wind < 17) {
+          return { type: 'danger', text: `Rinforzo entro le ${h.hour}: ${h.wind} kn · raff. ${h.gust} kn ${degToCompass(h.dir)}` };
+        }
+        if (jump >= 55 && h.wind >= 13) {
+          return { type: 'warn', text: `Rotazione entro le ${h.hour} verso ${degToCompass(h.dir)} (${h.wind} kn)` };
+        }
+      }
+      return { type: 'ok', text: `Finestra breve regolare: ${cur.wind} kn · raff. ${cur.gust} kn ${degToCompass(cur.dir)}` };
+    }
+
+    function renderUI() {
+      const root = document.getElementById('root');
+      if (!root) return;
+      const sp = getActiveSpot();
+      const cur = getActiveHour();
+      const curHourNum = parseInt((cur.hour || '12:00').slice(0, 2), 10) || 0;
+      const tide = calcTideSolunar(cur.time);
+      const evNow = evaluateCephalopodConditions(cur, sp, tide);
+      const dayGroups = buildDayGroups(sp);
+      const activeDateKey = cur.dateKey || String(cur.time).slice(0, 10);
+      const alert = buildWindAlert(cur, sp);
+
+      const daySlice = state.hours
+        .map((h, idx) => ({ h, idx }))
+        .filter(x => (x.h.dateKey || String(x.h.time).slice(0, 10)) === activeDateKey);
+      const cols24 = daySlice.length ? daySlice : state.hours.slice(0, 24).map((h, idx) => ({ h, idx }));
+
+      const majA = Math.round(tide.offset) % 24;
+      const majB = Math.round((tide.offset + 12.42) % 24);
+      const minA = Math.round((tide.offset + 6.21) % 24);
+      const minB = Math.round((tide.offset + 18.63) % 24);
+      const solWindows = [
+        { label: 'Picco 1', startH: majA, endH: (majA + 2) % 24, major: true },
+        { label: 'Picco 2', startH: majB, endH: (majB + 2) % 24, major: true },
+        { label: 'Media 1', startH: minA, endH: (minA + 1) % 24, major: false },
+        { label: 'Media 2', startH: minB, endH: (minB + 1) % 24, major: false }
+      ];
+
+      const all24Labels = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+      const curX = (tide.curH / 23) * 340 + 10;
+
+      root.innerHTML = `
+        <div class="min-h-screen bg-[#060d18] text-slate-100 pb-6">
+          <header class="fixed top-0 left-0 right-0 z-[1000] h-11 bg-[#060d18]/95 border-b border-slate-800 px-2 flex items-center">
+            <div class="w-full max-w-3xl mx-auto flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-sm">🦑</span>
+                <span class="font-black text-xs text-white">EGPLM</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 tabular-nums">
+                  ${cur.wind} kn ${degToCompass(cur.dir)}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-[11px] font-bold text-sky-200 bg-slate-900/90 border border-slate-700/90 rounded-lg px-2 py-1 truncate max-w-[155px]" title="${sp.name}">
+                  ${state.customPin ? '📍 ' : '📌 '}${sp.name}
+                </span>
+                <select id="sel-model" class="bg-slate-900 border border-slate-700 text-[11px] font-semibold text-sky-200 rounded-lg px-1.5 py-1 max-w-[105px] truncate outline-none shrink-0">
+                  ${MODELS.map(m => `<option value="${m.id}" ${m.id === state.model ? 'selected' : ''}>${m.label}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+          </header>
+
+          <div class="pt-11">
+            <section class="relative w-full h-[56dvh] min-h-[360px] overflow-hidden border-b border-slate-800">
+              <div id="map-slot" class="w-full h-full z-10"></div>
+              <canvas id="egplm-canvas" style="position:absolute;inset:0;z-index:410;pointer-events:none;"></canvas>
+
+              <div style="position:absolute;top:8px;left:8px;right:8px;z-index:460;" class="flex justify-between items-start gap-2 pointer-events-none">
+                <div class="pointer-events-auto flex flex-col gap-1">
+                  <button id="btn-filters" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-950/92 border border-slate-700 text-sky-200 shadow">
+                    🗺️ Filtri ${state.filtersOpen ? '▲' : '▼'}
+                  </button>
+                  ${state.filtersOpen ? `
+                    <div class="bg-slate-950/95 border border-slate-700 rounded-xl p-1.5 w-44 space-y-1 text-[11px] shadow-xl">
+                      ${[
+                        ['wind', 'Vento (17%)'],
+                        ['bestSpots', 'Migliori Spot Ora'],
+                        ['bath', 'Batimetria'],
+                        ['currents', 'Correnti Marine']
+                      ].map(([k, lbl]) => `
+                        <button data-layer="${k}" type="button" class="layer-toggle w-full flex justify-between items-center px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800">
+                          <span class="text-slate-200">${lbl}</span>
+                          <span class="font-bold text-[10px] ${state.layers[k] ? 'text-emerald-400' : 'text-slate-500'}">${state.layers[k] ? 'ON' : 'OFF'}</span>
+                        </button>
+                      `).join('')}
+                      <div class="pt-1 border-t border-slate-800 px-1 text-[9px] text-slate-400 flex justify-between">
+                        <span><i class="w-2 h-2 rounded-full bg-sky-400 inline-block mr-0.5"></i>6–9</span>
+                        <span><i class="w-2 h-2 rounded-full bg-yellow-400 inline-block mr-0.5"></i>10–14</span>
+                        <span><i class="w-2 h-2 rounded-full bg-orange-400 inline-block mr-0.5"></i>15–19</span>
+                        <span><i class="w-2 h-2 rounded-full bg-rose-500 inline-block mr-0.5"></i>20+</span>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="pointer-events-auto bg-slate-950/92 border border-slate-700 rounded-xl px-2 py-1 text-right flex items-center gap-1.5 shadow">
+                  <div class="leading-tight space-y-0.5 tabular-nums">
+                    <div class="text-[11px] font-bold flex items-center justify-end gap-1">
+                      <span>${iconWeather(cur.code, !cur.isDay, curHourNum)}</span>
+                      <span class="text-amber-200">${cur.temp} °C</span>
+                      <span class="text-emerald-300">${cur.wind} kn · raff. ${cur.gust} kn ${degToCompass(cur.dir)}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-300 flex items-center justify-end gap-1">
+                      <span class="text-sky-200 font-semibold">${cur.wave} m · ${cur.wavePeriod} s</span>
+                      <span>·</span>
+                      <span class="text-teal-300 font-semibold">${cur.curr} kn</span>
+                      ${(cur.rainProb >= 25 || cur.rainMm >= 0.1) ? `<span>·</span><span class="text-sky-300 font-bold">🌧️ ${cur.rainProb}%${cur.rainMm >= 0.1 ? ` (${cur.rainMm}mm)` : ''}</span>` : ''}
+                    </div>
+                  </div>
+                  <svg viewBox="-12 -12 24 24" class="w-5 h-5 shrink-0" aria-label="Freccia direzione vento">
+                    <circle cx="0" cy="0" r="10.5" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+                    <g transform="rotate(${normalizeDeg(cur.dir + 180)})">
+                      <line x1="0" y1="6" x2="0" y2="-6" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" />
+                      <polygon points="0,-8 -3.2,-2.5 3.2,-2.5" fill="#38bdf8" />
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              <div style="position:absolute;left:0;right:0;bottom:0;z-index:460;" class="bg-gradient-to-t from-[#060d18] via-[#060d18]/90 to-transparent pt-4 pb-1.5 px-2.5">
+                <div class="flex items-center gap-2 mb-1.5">
+                  <button id="btn-play-tl" type="button" aria-label="Play timeline" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 transition ${state.isPlaying ? 'bg-amber-400 text-slate-950' : 'bg-sky-500 text-slate-950 hover:bg-sky-400'}">
+                    ${state.isPlaying ? '❚❚' : '▶'}
+                  </button>
+                  <div class="flex-1 min-w-0 flex items-center justify-between gap-1 text-[10px] tabular-nums">
+                    <span class="font-bold text-sky-300 uppercase truncate">${cur.day} · ${cur.hour}</span>
+                    <span class="text-slate-400 hidden sm:inline">${cur.pressure} hPa</span>
+                    <span class="text-emerald-300 font-bold truncate">${cur.wind} kn · raff. ${cur.gust} kn ${degToCompass(cur.dir)}</span>
+                  </div>
+                </div>
+
+                <div id="timeline-hours-track" class="flex items-stretch overflow-x-auto no-scrollbar pt-1">
+                  ${state.hours.slice(0, 96).map((h, i) => {
+                    const isSel = i === state.selIdx;
+                    const colHex = windHexForKn(h.wind);
+                    const isDayStart = i === 0 || (state.hours[i - 1] && state.hours[i - 1].dateKey !== h.dateKey);
+                    const dayTag = i === 0 ? 'Oggi' : h.day.split(' ')[0];
+                    return `
+                      <button data-hidx="${i}" data-selected="${isSel ? '1' : '0'}" type="button" class="hour-pill relative shrink-0 w-8 flex flex-col items-center justify-end text-[9.5px] tabular-nums transition ${isDayStart && i > 0 ? 'border-l border-sky-400/35 pl-0.5' : ''}">
+                        <span class="text-[7.5px] font-extrabold uppercase leading-none mb-0.5 ${isDayStart ? 'text-amber-300' : 'opacity-0 select-none'}">${isDayStart ? dayTag : '·'}</span>
+                        <span class="leading-none px-1 py-0.5 rounded-md ${isSel ? 'bg-sky-400 text-slate-950 font-black shadow-[0_0_10px_rgba(56,189,248,0.75)] text-[10.5px]' : 'text-slate-300/85 hover:text-white font-semibold'}">${h.hour.slice(0, 2)}</span>
+                        <span class="w-full h-[4px] block mt-1 ${isSel ? 'bg-sky-300' : ''}" style="background:${isSel ? '#7dd3fc' : colHex}"></span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+
+                <div id="wind-banner" class="mt-1 px-1 py-0.5 text-[10px] cursor-pointer ${alert.type === 'danger' ? 'text-rose-200' : alert.type === 'warn' ? 'text-amber-200' : 'text-emerald-200'}">
+                  <div class="flex justify-between items-center gap-2">
+                    <span class="${state.windOpen ? '' : 'truncate'}">${alert.text}</span>
+                    <span class="text-[9px] font-bold shrink-0 opacity-80">${state.windOpen ? '▲' : '▼'}</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div class="max-w-3xl mx-auto px-2 pt-2">
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-2 flex flex-col gap-1.5 text-[10px]">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-bold text-slate-100 shrink-0">📌 Punti (${state.customSpots.length})</span>
+                    <button id="btn-toggle-cloud" type="button" class="px-2 py-0.5 rounded-full border text-[9px] font-bold truncate ${state.cloudConfig?.dbUrl ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-300'}">
+                      Cloud ☁️
+                    </button>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${state.cloudConfig?.dbUrl ? `
+                      <button id="btn-cloud-quick-sync" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold">
+                        ${state._cloudSyncing ? '⏳' : '↻ Sync'}
+                      </button>
+                    ` : ''}
+
+                  </div>
+                </div>
+
+                ${state.customPin ? `
+                  <div class="flex items-center gap-1.5 pt-0.5">
+                    <span class="text-rose-300 font-bold tabular-nums shrink-0">📍 ${state.customPin.lat.toFixed(3)}, ${state.customPin.lng.toFixed(3)}</span>
+                    <input id="inp-custom-name" type="text" value="${state._customSpotName}" placeholder="Nome punto..." class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white outline-none focus:border-sky-400" />
+                    <button id="btn-save-custom" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shrink-0">Salva</button>
+                    <button id="btn-clear-pin" type="button" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold shrink-0">✕</button>
+                  </div>
+                ` : ''}
+
+                ${state.customSpots.length > 0 ? `
+                  <div class="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full pt-0.5">
+                    ${state.customSpots.map(cs => {
+                      const isActiveSpot = !state.customPin && cs.id === state.spotId;
+                      return `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-bold shrink-0 ${isActiveSpot ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-950 border-slate-800 text-slate-300'}">
+                          <button data-pick-custom="${cs.id}" type="button" class="pick-custom-btn truncate max-w-[115px]">★ ${cs.name}</button>
+                          <button data-del-custom="${cs.id}" type="button" class="del-custom-btn text-slate-400 hover:text-rose-400 ml-0.5">×</button>
+                        </span>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+
+                ${state._cloudOpen ? `
+                  <div class="bg-slate-950 border border-slate-800 rounded-lg p-2 space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <input id="inp-cloud-url" type="url" value="${state.cloudConfig?.dbUrl || ''}" placeholder="https://...firebasedatabase.app" class="flex-1 min-w-[160px] bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white outline-none focus:border-sky-400" />
+                      <input id="inp-cloud-group" type="text" value="${state.cloudConfig?.groupCode || 'egplm-amici'}" placeholder="Gruppo" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-sky-200 outline-none focus:border-sky-400" />
+                      <button id="btn-cloud-save-sync" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold">Salva</button>
+                      <button id="btn-cloud-clear" type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">Scollega</button>
+                    </div>
+                  </div>
+                ` : ''}
+
+                ${state._spotStatusMsg ? `
+                  <div class="text-[9.5px] text-emerald-300 font-medium">${state._spotStatusMsg}</div>
+                ` : ''}
+              </div>
+            </div>
+
+            <main class="max-w-3xl mx-auto px-2 pt-2 space-y-2">
+              <!-- Riepilogo 4 Giorni compatto su 4 colonne -->
+              <section class="bg-slate-900/85 border border-slate-800 rounded-xl p-2">
+                <div class="flex justify-between items-center mb-1.5">
+                  <h2 class="text-[11px] font-bold uppercase text-slate-300">Riepilogo 4 Giorni · ${sp.name}</h2>
+                  <span class="text-[9px] text-slate-400">Tocca giorno o ★ picco</span>
+                </div>
+                <div id="day-summary-grid" class="grid grid-cols-4 gap-1">
+                  ${dayGroups.map(dg => {
+                    const isAct = dg.dateKey === activeDateKey;
+                    const bestH = state.hours[dg.bestIdx];
+                    const tr = dg.transition;
+                    const miniArrow = (deg, cls) => `<svg viewBox="-8 -8 16 16" class="w-2.5 h-2.5 shrink-0 ${cls}"><g transform="rotate(${normalizeDeg(deg + 180)})"><line x1="0" y1="4.5" x2="0" y2="-4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><polygon points="0,-6.5 -2.8,-1.8 2.8,-1.8" fill="currentColor"/></g></svg>`;
+                    return `
+                      <div data-day-key="${dg.dateKey}" class="day-card rounded-lg p-1.5 border cursor-pointer select-none flex flex-col justify-between ${isAct ? 'bg-sky-950/75 border-sky-400 ring-1 ring-sky-400/40' : 'bg-slate-950/85 border-slate-800 hover:border-slate-600'}">
+                        <div>
+                          <div class="flex items-center justify-between gap-0.5 pointer-events-none">
+                            <span class="text-[10px] font-bold capitalize truncate ${isAct ? 'text-sky-200' : 'text-white'}">${dg.shortTitle}</span>
+                            <span class="text-[9px] font-bold text-sky-300 shrink-0">${dg.bestStars}🦑</span>
+                          </div>
+                          <div class="flex items-center gap-1 mt-0.5 pointer-events-none">
+                            ${miniArrow(dg.peakWindDir, 'text-emerald-300')}
+                            <span class="text-[8.8px] text-emerald-300 font-bold tabular-nums truncate">${dg.minWind}–${dg.maxWind}kn ${degToCompass(dg.peakWindDir)}</span>
+                          </div>
+                          ${tr ? `
+                            <button data-top-idx="${tr.turnIdx}" type="button" title="Tocca per vedere l'ora del cambio vento (${tr.turnHour})" class="mt-1 w-full flex items-center justify-between gap-0.5 px-1 py-0.5 rounded border text-[7.8px] font-bold tabular-nums ${tr.kind === 'surge' ? 'bg-rose-500/15 border-rose-400/40 text-rose-200' : tr.kind === 'drop' ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}">
+                              <span class="inline-flex items-center gap-0.5 truncate">
+                                ${tr.kind === 'rotation'
+                                  ? `${miniArrow(tr.fromDir, 'text-slate-300')}${degToCompass(tr.fromDir)}→${miniArrow(tr.toDir, 'text-amber-300')}${degToCompass(tr.toDir)}`
+                                  : `${miniArrow(tr.toDir, tr.kind === 'surge' ? 'text-rose-300' : 'text-emerald-300')}${tr.fromKn}→${tr.toKn}kn`
+                                }
+                              </span>
+                              <span class="opacity-85 shrink-0">${tr.turnHour}</span>
+                            </button>
+                          ` : `
+                            <div class="mt-1 px-1 py-0.5 rounded bg-slate-900/90 border border-slate-800/80 text-[7.8px] text-slate-400 text-center truncate pointer-events-none">Stabile</div>
+                          `}
+                        </div>
+                        <button data-top-idx="${dg.bestIdx}" type="button" class="top-hour-btn mt-1 w-full text-center px-1 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 active:bg-amber-400 active:text-slate-950 border border-amber-400/40 text-[9px] text-amber-200 font-bold tabular-nums truncate">★ Top ${bestH ? bestH.hour : '--'}</button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </section>
+
+              <!-- Indice Cattura compatto -->
+              <section class="bg-slate-900/85 border border-slate-800 rounded-xl p-2">
+                <div class="flex justify-between items-center mb-1.5">
+                  <span class="text-[11px] font-bold uppercase text-slate-300">Attività Cefalopodi · ${cur.hour}</span>
+                  <span class="text-[10px] font-bold text-sky-300">${evNow.stars}🦑 · ${sp.name}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                  <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2 py-1">
+                    <div class="flex justify-between mb-0.5"><span>🦑 Calamari</span><b class="text-sky-400">${evNow.squid}%</b></div>
+                    <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-sky-400" style="width:${evNow.squid}%"></div></div>
+                  </div>
+                  <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2 py-1">
+                    <div class="flex justify-between mb-0.5"><span>🐙 Seppie</span><b class="text-amber-400">${evNow.cuttle}%</b></div>
+                    <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-amber-400" style="width:${evNow.cuttle}%"></div></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Grafico Maree 24h con punti di cambio marea ben evidenziati -->
+              <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+                <div class="flex justify-between items-center mb-1 gap-1">
+                  <div class="text-[11px] font-bold uppercase text-sky-300 truncate">🌊 Maree · ${tide.curPt.cm} cm · <span class="text-emerald-300">${tide.trend}</span></div>
+                  <div class="text-[9px] text-slate-300 tabular-nums shrink-0">Alta ${tide.highTimes.join('/') || '--'} · Bassa ${tide.lowTimes.join('/') || '--'}</div>
+                </div>
+                <div class="bg-[#040a14] border border-slate-800/90 rounded-lg p-1.5">
+                  <svg data-chart="tide" data-daydate="${activeDateKey}" viewBox="0 0 360 96" class="egplm-chart-svg w-full h-24 overflow-visible select-none cursor-pointer touch-none">
+                    <defs>
+                      <linearGradient id="tideGradV18" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45" />
+                        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.03" />
+                      </linearGradient>
+                    </defs>
+                    ${[0, 6, 12, 18, 23].map(gh => {
+                      const gx = ((gh / 23) * 340 + 10).toFixed(1);
+                      return `<line x1="${gx}" y1="10" x2="${gx}" y2="74" stroke="#1e293b" stroke-width="0.9" />`;
+                    }).join('')}
+                    <line x1="10" y1="44" x2="350" y2="44" stroke="#334155" stroke-dasharray="3 3" stroke-width="1" />
+                    <path d="${tide.series.slice(0, 24).map((p, i) => `${i === 0 ? 'M' : 'L'} ${((i / 23) * 340 + 10).toFixed(1)} ${(44 - p.val * 95).toFixed(1)}`).join(' ')} L 350 74 L 10 74 Z" fill="url(#tideGradV18)" />
+                    <path d="${tide.series.slice(0, 24).map((p, i) => `${i === 0 ? 'M' : 'L'} ${((i / 23) * 340 + 10).toFixed(1)} ${(44 - p.val * 95).toFixed(1)}`).join(' ')}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" />
+                    ${tide.series.slice(1, 23).map((p, idx) => {
+                      const i = idx + 1;
+                      const prev = tide.series[i - 1];
+                      const next = tide.series[i + 1];
+                      if (!prev || !next) return '';
+                      const px = ((i / 23) * 340 + 10).toFixed(1);
+                      const pyNum = 44 - p.val * 95;
+                      const py = pyNum.toFixed(1);
+                      const isHighTurn = p.val >= prev.val && p.val > next.val;
+                      const isLowTurn = p.val <= prev.val && p.val < next.val;
+                      if (!isHighTurn && !isLowTurn) return '';
+                      const badgeColor = isHighTurn ? '#10b981' : '#f59e0b';
+                      const tagText = (isHighTurn ? '▲ ' : '▼ ') + String(i).padStart(2, '0') + 'h';
+                      const lblY = isHighTurn ? Math.max(12, pyNum - 8) : Math.min(72, pyNum + 13);
+                      return `
+                        <g>
+                          <line x1="${px}" y1="12" x2="${px}" y2="74" stroke="${badgeColor}" stroke-dasharray="2 2" stroke-width="0.9" opacity="0.7" />
+                          <circle cx="${px}" cy="${py}" r="4.5" fill="${badgeColor}" stroke="#ffffff" stroke-width="1.4" />
+                          <rect x="${(parseFloat(px) - 14).toFixed(1)}" y="${(lblY - 7.5).toFixed(1)}" width="28" height="10" rx="3" fill="#020617" stroke="${badgeColor}" stroke-width="0.9" />
+                          <text x="${px}" y="${(lblY + 0.5).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="6.5" font-weight="800">${tagText}</text>
+                        </g>
+                      `;
+                    }).join('')}
+                    <line x1="${curX}" y1="6" x2="${curX}" y2="75" stroke="#ffffff" stroke-width="1.4" />
+                    <circle cx="${curX}" cy="${(44 - tide.curPt.val * 95).toFixed(1)}" r="5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.8" />
+                    ${all24Labels.map((lbl, h) => `
+                      <text x="${((h / 23) * 340 + 10).toFixed(1)}" y="90" text-anchor="middle" fill="${h === tide.curH ? '#38bdf8' : '#94a3b8'}" font-size="6.8" font-weight="${h === tide.curH ? '900' : '600'}">${lbl}</text>
+                    `).join('')}
+                  </svg>
+                </div>
+              </section>
+
+              <!-- Grafico Onde 24h -->
+              <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+                <div class="flex justify-between items-center mb-1">
+                  <div class="text-[11px] font-bold uppercase text-teal-300">〰️ Onde · ${cur.wave} m · ${cur.wavePeriod} s</div>
+                  <div class="text-[9px] text-slate-400 tabular-nums">Max ${Math.max(...cols24.map(x => x.h.wave)).toFixed(1)} m</div>
+                </div>
+                <div class="bg-[#040a14] border border-slate-800/90 rounded-lg p-1.5">
+                  <svg data-chart="wave" data-daydate="${activeDateKey}" viewBox="0 0 360 96" class="egplm-chart-svg w-full h-24 overflow-visible select-none cursor-pointer touch-none">
+                    <defs>
+                      <linearGradient id="waveAreaV18" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.35" />
+                        <stop offset="100%" stop-color="#0d9488" stop-opacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <line x1="10" y1="72" x2="350" y2="72" stroke="#334155" stroke-width="1" />
+                    ${(() => {
+                      const maxW = Math.max(1.0, ...cols24.map(x => x.h.wave));
+                      const pts24 = cols24.slice(0, 24).map((item, i) => {
+                        const x = (i / 23) * 340 + 10;
+                        const y = 72 - Math.max(3, (item.h.wave / maxW) * 52);
+                        return { i, x, y, wv: item.h.wave };
+                      });
+                      const areaD = pts24.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') + ' L 350 72 L 10 72 Z';
+                      const lineD = pts24.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+                      const curP = pts24[Math.min(pts24.length - 1, curHourNum)] || pts24[0];
+                      return `
+                        <path d="${areaD}" fill="url(#waveAreaV18)" />
+                        <path d="${lineD}" fill="none" stroke="#2dd4bf" stroke-width="2.3" stroke-linecap="round" />
+                        ${pts24.filter((_, idx) => idx % 4 === 0).map(p => `
+                          <text x="${p.x.toFixed(1)}" y="${Math.max(12, p.y - 5).toFixed(1)}" text-anchor="middle" fill="#99f6e4" font-size="6.8" font-weight="700">${p.wv}m</text>
+                        `).join('')}
+                        <line x1="${curX}" y1="8" x2="${curX}" y2="73" stroke="#ffffff" stroke-width="1.3" />
+                        <circle cx="${curX}" cy="${curP ? curP.y.toFixed(1) : '40'}" r="4.5" fill="#5eead4" stroke="#ffffff" stroke-width="1.6" />
+                      `;
+                    })()}
+                    ${all24Labels.map((lbl, h) => `
+                      <text x="${((h / 23) * 340 + 10).toFixed(1)}" y="90" text-anchor="middle" fill="${h === curHourNum ? '#5eead4' : '#94a3b8'}" font-size="6.8" font-weight="${h === curHourNum ? '900' : '600'}">${lbl}</text>
+                    `).join('')}
+                  </svg>
+                </div>
+              </section>
+
+              <!-- Grafico Solunari 24h con lunee e fasce cliccabili -->
+              <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+                <div class="flex justify-between items-center mb-1 gap-1">
+                  <div class="text-[11px] font-bold uppercase text-amber-300 truncate">${tide.phaseEmoji} Lunee & Solunari · ${tide.phaseName} (${tide.illum}%)</div>
+                  <div class="text-[9px] text-amber-200 tabular-nums shrink-0">Top ${String(majA).padStart(2,'0')}:00 / ${String(majB).padStart(2,'0')}:00</div>
+                </div>
+                <div class="grid grid-cols-4 gap-1 mb-1.5">
+                  ${solWindows.map(win => `
+                    <button data-jump-h="${win.startH}" type="button" class="sol-jump rounded-lg px-1.5 py-1 border text-left ${win.major ? 'bg-amber-950/60 border-amber-400/50 text-amber-200' : 'bg-sky-950/50 border-sky-400/35 text-sky-200'}">
+                      <div class="text-[8px] font-bold uppercase flex items-center justify-between">
+                        <span>${win.label}</span>
+                        <span>${win.major ? '🌕' : '🌗'}</span>
+                      </div>
+                      <div class="text-[10px] font-black tabular-nums">${String(win.startH).padStart(2,'0')}:00–${String(win.endH).padStart(2,'0')}:00</div>
+                    </button>
+                  `).join('')}
+                </div>
+                <div class="bg-[#040a14] border border-slate-800/90 rounded-lg p-1.5">
+                  <svg data-chart="solunar" data-daydate="${activeDateKey}" viewBox="0 0 360 98" class="egplm-chart-svg w-full h-24 overflow-visible select-none cursor-pointer touch-none">
+                    <defs>
+                      <linearGradient id="solAreaV18" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.38" />
+                        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <line x1="10" y1="72" x2="350" y2="72" stroke="#334155" stroke-width="1" />
+                    ${(() => {
+                      const solPts = all24Labels.map((_, h) => {
+                        const ang = ((h - tide.offset) % 24 + 24) % 24;
+                        const d1 = Math.min(ang, 24 - ang);
+                        const d2 = Math.abs(ang - 12.42);
+                        const d3 = Math.abs(ang - 6.21);
+                        const d4 = Math.abs(ang - 18.63);
+                        const v = Math.min(1, Math.max(Math.exp(-(d1*d1)/3.2), Math.exp(-(d2*d2)/3.2), Math.exp(-(d3*d3)/2.2)*0.62, Math.exp(-(d4*d4)/2.2)*0.62));
+                        const x = (h / 23) * 340 + 10;
+                        const y = 72 - (0.18 + v * 0.78) * 50;
+                        return { h, x, y, v };
+                      });
+                      const areaD = solPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') + ' L 350 72 L 10 72 Z';
+                      const lineD = solPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+                      const moonIcons = ['🌑','🌒','🌓','🌔','🌕','🌖','🌗','🌘'];
+                      return `
+                        <path d="${areaD}" fill="url(#solAreaV18)" />
+                        <path d="${lineD}" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" />
+                        ${solWindows.map((win, wIdx) => {
+                          const pWin = solPts[win.startH] || solPts[0];
+                          const mIcon = moonIcons[(Math.floor(tide.ratio * 8) + wIdx) % moonIcons.length];
+                          return `
+                            <g>
+                              <circle cx="${pWin.x.toFixed(1)}" cy="${pWin.y.toFixed(1)}" r="7.5" fill="#0f172a" stroke="${win.major ? '#fbbf24' : '#38bdf8'}" stroke-width="1.3" />
+                              <text x="${pWin.x.toFixed(1)}" y="${(pWin.y + 3.2).toFixed(1)}" text-anchor="middle" font-size="9">${mIcon}</text>
+                            </g>
+                          `;
+                        }).join('')}
+                        <line x1="${curX}" y1="6" x2="${curX}" y2="73" stroke="#ffffff" stroke-width="1.3" />
+                      `;
+                    })()}
+                    ${all24Labels.map((lbl, h) => `
+                      <text x="${((h / 23) * 340 + 10).toFixed(1)}" y="90" text-anchor="middle" fill="${h === tide.curH ? '#fbbf24' : '#94a3b8'}" font-size="6.8" font-weight="${h === tide.curH ? '900' : '600'}">${lbl}</text>
+                    `).join('')}
+                  </svg>
+                </div>
+              </section>
+
+              <!-- Tabella Oraria ultra-compatta (12+ ore visibili, icona + numero squid, freccia direzione vento) -->
+              <section class="bg-slate-900/85 border border-slate-800 rounded-xl overflow-hidden">
+                <div class="px-2 py-1.5 border-b border-slate-800 flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  <span class="text-[10px] font-bold uppercase text-slate-300 mr-1 shrink-0">Dettaglio Orario</span>
+                  ${dayGroups.map(dg => `
+                    <button data-dayjump="${dg.startIdx}" type="button" class="day-tab px-2 py-0.5 rounded text-[10px] font-bold capitalize shrink-0 ${dg.dateKey === activeDateKey ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${dg.shortTitle}</button>
+                  `).join('')}
+                </div>
+                <div class="overflow-x-auto no-scrollbar">
+                  <table class="w-full text-[9.5px] border-collapse tabular-nums">
+                    <tbody>
+                      ${[
+                        ['Ora', ({ h }) => `<b class="text-white">${h.hour.slice(0, 2)}</b>`],
+                        ['Eging', ({ h }) => `<span class="font-bold text-sky-300">${evaluateCephalopodConditions(h, sp, tide).stars}🦑</span>`],
+                        ['Meteo', ({ h }) => iconWeather(h.code, !h.isDay, parseInt(h.hour.slice(0, 2), 10) || 0)],
+                        ['Vento', ({ h }) => {
+                          const rgb = windRgbForKn(h.wind);
+                          const hex = windHexForKn(h.wind);
+                          return `<span class="inline-block w-full py-0.5 rounded font-extrabold tabular-nums" style="background:rgba(${rgb},0.24);color:${hex};border-bottom:2px solid ${hex}">${h.wind}</span>`;
+                        }],
+                        ['Raff.', ({ h }) => {
+                          const rgb = windRgbForKn(h.gust);
+                          const hex = windHexForKn(h.gust);
+                          return `<span class="inline-block w-full py-0.5 rounded font-bold tabular-nums" style="background:rgba(${rgb},0.14);color:${hex}">${h.gust}</span>`;
+                        }],
+                        ['Dir.', ({ h }) => `<span class="inline-flex flex-col items-center leading-none text-sky-300"><svg viewBox="-8 -8 16 16" class="w-3 h-3"><g transform="rotate(${normalizeDeg(h.dir + 180)})"><line x1="0" y1="4" x2="0" y2="-4" stroke="currentColor" stroke-width="2"/><polygon points="0,-6 -2.5,-2 2.5,-2" fill="currentColor"/></g></svg><span class="text-[8px] mt-0.5">${degToCompass(h.dir)}</span></span>`],
+                        ['Onda', ({ h }) => `<span class="text-sky-200">${h.wave}m</span>`],
+                        ['Corr.', ({ h }) => `<span class="text-teal-300">${h.curr}</span>`],
+                        ['hPa', ({ h }) => `<span class="text-slate-300">${h.pressure}</span>`],
+                        ['°C', ({ h }) => `<span class="text-amber-200">${h.temp}</span>`]
+                      ].map(([lbl, fn], rIdx) => `
+                        <tr class="border-b border-slate-800/70 ${rIdx % 2 === 1 ? 'bg-slate-950/40' : ''}">
+                          <th style="position:sticky;left:0;z-index:20;background:#020617;min-width:38px;width:38px;" class="px-1 py-1 text-left text-slate-300 border-r border-slate-800">${lbl}</th>
+                          ${cols24.map(({ h, idx }) => {
+                            const isSel = idx === state.selIdx;
+                            return `<td data-cellidx="${idx}" style="min-width:26px;width:26px;" class="tbl-cell px-0.5 py-1 text-center cursor-pointer ${isSel ? 'bg-sky-500/30 ring-1 ring-inset ring-sky-300' : 'hover:bg-slate-800/50'}">${fn({ h })}</td>`;
+                          }).join('')}
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <!-- FAQ a fine pagina sotto la tabella -->
+              <section id="egplm-faq" class="bg-slate-900/85 border border-slate-800 rounded-xl p-2.5 space-y-2">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-1.5">
+                  <h2 class="text-[11px] font-bold uppercase text-sky-300">❓ FAQ · Come funziona EGPLM</h2>
+                  <span class="text-[9px] text-slate-400">Guida rapida</span>
+                </div>
+                <div class="space-y-1.5 text-[10px] leading-relaxed text-slate-300">
+                  <details class="bg-slate-950/85 border border-slate-800/90 rounded-lg px-2.5 py-1.5">
+                    <summary class="font-bold text-slate-100 cursor-pointer select-none">1. Come funzionano i punti sulla mappa e il salvataggio?</summary>
+                    <p class="mt-1 text-slate-300">Su GitHub o static hosting l'app funziona in autonomia senza server esterni: ogni utente salva i propri punti in locale (<code>localStorage</code>, memoria di sessione e <code>window.name</code>). Se il Cloud non è attivo o non è raggiungibile, i tuoi punti restano salvati in locale sul dispositivo.</p>
+                  </details>
+                  <details class="bg-slate-950/85 border border-slate-800/90 rounded-lg px-2.5 py-1.5">
+                    <summary class="font-bold text-slate-100 cursor-pointer select-none">2. Da dove arrivano vento, raffiche, onde, correnti e pioggia?</summary>
+                    <p class="mt-1 text-slate-300">Vento (in nodi), raffiche, temperatura, pressione e copertura nuvolosa arrivano da Open-Meteo usando di default <b>Windfinder (AROME)</b> con fuso <code>Europe/Rome</code>. Per <b>pioggia e probabilità precipitazioni</b> viene incrociato anche il consenso <code>best_match</code> per maggiore affidabilità, mentre onde e correnti marine arrivano da Open-Meteo Marine allineate per fascia oraria (con stima prudente di base se manca il dato di corrente).</p>
+                  </details>
+                  <details class="bg-slate-950/85 border border-slate-800/90 rounded-lg px-2.5 py-1.5">
+                    <summary class="font-bold text-slate-100 cursor-pointer select-none">3. Come vengono calcolati i punteggi Cefalopodi (🦑 Calamari / 🐙 Seppie) e ★ Top?</summary>
+                    <p class="mt-1 text-slate-300">Il punteggio valuta fase di luce (tramonto, alba, notte o giorno), intensità e raffiche di vento, pioggia, altezza d'onda, corrente e andatura/finestre di marea. Il pulsante <b>★ Top</b> di ogni giorno nel riepilogo a 4 giorni ti porta all'ora migliore della giornata privilegiando, quando possibile, vento gestibile (&lt; 19 kn).</p>
+                  </details>
+                  <details class="bg-slate-950/85 border border-slate-800/90 rounded-lg px-2.5 py-1.5">
+                    <summary class="font-bold text-slate-100 cursor-pointer select-none">4. Come funzionano maree, solunari, grafici e timeline?</summary>
+                    <p class="mt-1 text-slate-300">Maree, fasi lunari e finestre solunari (<i>Picco</i> e <i>Media</i>) sono calcolate sull'orario selezionato. Puoi toccare o trascinare i grafici di maree, onde e solunari, toccare le celle della tabella oraria o usare <b>▶</b> nella timeline in basso per scorrere le ore. In alto a sinistra i <b>Filtri</b> attivano o disattivano filtro vento, migliori spot ora, batimetria e correnti.</p>
+                  </details>
+                  <details class="bg-slate-950/85 border border-slate-800/90 rounded-lg px-2.5 py-1.5">
+                    <summary class="font-bold text-slate-100 cursor-pointer select-none">5. Come funziona la condivisione Cloud con gli amici?</summary>
+                    <p class="mt-1 text-slate-300">L'app può collegarsi a un <b>Firebase Realtime Database</b> (con URL preimpostato su <code>https://eging-lm-default-rtdb.europe-west1.firebasedatabase.app</code> e codice gruppo, di default <code>egplm-amici</code>). All'avvio e quando salvi o elimini un punto, i punti del gruppo vengono uniti e sincronizzati sul cloud, restando comunque salvati anche in locale (<code>localStorage</code> e <code>window.name</code>). Puoi cambiare codice gruppo o scollegare il cloud in qualsiasi momento dal badge del gruppo.</p>
+                  </details>
+                </div>
+              </section>
+
+            </main>
+          </div>
+        </div>
+      `;
+
+
+
+      const inpCustomName = document.getElementById('inp-custom-name');
+      if (inpCustomName) {
+        inpCustomName.addEventListener('input', (e) => {
+          state._customSpotName = e.target.value;
+        });
+        inpCustomName.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const bSave = document.getElementById('btn-save-custom');
+            if (bSave) bSave.click();
+          }
+        });
+      }
+
+      const btnSaveCustom = document.getElementById('btn-save-custom');
+      if (btnSaveCustom) {
+        btnSaveCustom.addEventListener('click', () => {
+          if (!state.customPin) return;
+          const cleanName = (state._customSpotName || '').trim() || `Punto ${state.customPin.lat.toFixed(3)}, ${state.customPin.lng.toFixed(3)}`;
+          const newId = 'custom-' + Date.now();
+          const newSpot = {
+            id: newId,
+            name: cleanName,
+            lat: state.customPin.lat,
+            lng: state.customPin.lng,
+            openFacingDeg: inferFacingFromBridge(state.customPin.lat, state.customPin.lng),
+            depth: '3-14m',
+            bottom: 'Punto salvato da te',
+            notes: 'Punto personalizzato salvato sul dispositivo.',
+            isCustom: true
+          };
+          state.customSpots = normalizeSavedSpotList([...(state.customSpots || []), newSpot]);
+          state.spotId = newId;
+          saveCustomSpots(state.customSpots);
+          saveActiveSpotId(newId);
+          if (getFirebaseSpotsEndpoint()) pushCloudSpotsOnce(state.customSpots);
+          state.customPin = null;
+          state.savePinOpen = false;
+          state._customSpotName = '';
+          syncMapMarker();
+          renderUI();
+          fetchWeatherForSpot();
+        });
+      }
+
+      const btnClearPin = document.getElementById('btn-clear-pin');
+      if (btnClearPin) {
+        btnClearPin.addEventListener('click', () => {
+          state.customPin = null;
+          state.savePinOpen = false;
+          state._customSpotName = '';
+          if (!getAllSpots().some(s => s.id === state.spotId)) state.spotId = state.customSpots[0]?.id || 'default-map-center';
+          syncMapMarker();
+          renderUI();
+          fetchWeatherForSpot();
+        });
+      }
+
+      const btnToggleCloud = document.getElementById('btn-toggle-cloud');
+      if (btnToggleCloud) {
+        btnToggleCloud.addEventListener('click', () => {
+          state._cloudOpen = !state._cloudOpen;
+          renderUI();
+        });
+      }
+
+      const btnCloudQuickSync = document.getElementById('btn-cloud-quick-sync');
+      if (btnCloudQuickSync) {
+        btnCloudQuickSync.addEventListener('click', () => {
+          if (getFirebaseSpotsEndpoint()) {
+            syncCloudSpots(true);
+            renderUI();
+          }
+        });
+      }
+
+      const btnCloudSaveSync = document.getElementById('btn-cloud-save-sync');
+      if (btnCloudSaveSync) {
+        btnCloudSaveSync.addEventListener('click', () => {
+          const urlVal = document.getElementById('inp-cloud-url')?.value || '';
+          const grpVal = document.getElementById('inp-cloud-group')?.value || 'egplm-amici';
+          const cfg = saveCloudConfig({ dbUrl: urlVal, groupCode: grpVal });
+          if (!cfg.dbUrl) {
+            state._spotStatusMsg = 'Inserisci un URL valido di Firebase Realtime Database (https://...).';
+            renderUI();
+            return;
+          }
+          state._cloudOpen = false;
+          syncCloudSpots(true);
+        });
+      }
+
+      const btnCloudClear = document.getElementById('btn-cloud-clear');
+      if (btnCloudClear) {
+        btnCloudClear.addEventListener('click', () => {
+          saveCloudConfig({ dbUrl: '', groupCode: 'egplm-amici' });
+          state._cloudOpen = false;
+          state._spotStatusMsg = 'Cloud scollegato: i punti restano salvati in locale.';
+          renderUI();
+        });
+      }
+
+      document.querySelectorAll('.pick-custom-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-pick-custom');
+          if (!cid) return;
+          state.customPin = null;
+          state.savePinOpen = false;
+          state.spotId = cid;
+          saveActiveSpotId(cid);
+          syncMapMarker();
+          renderUI();
+          fetchWeatherForSpot();
+        });
+      });
+
+      document.querySelectorAll('.del-custom-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const did = btn.getAttribute('data-del-custom');
+          if (!did) return;
+          state.customSpots = (state.customSpots || []).filter(s => s.id !== did);
+          saveCustomSpots(state.customSpots);
+          if (getFirebaseSpotsEndpoint()) pushCloudSpotsOnce(state.customSpots);
+          if (state.spotId === did) {
+            state.spotId = state.customSpots[0]?.id || 'default-map-center';
+            state.customPin = null;
+          }
+          syncMapMarker();
+          renderUI();
+          fetchWeatherForSpot();
+        });
+      });
+
+      const selModelEl = document.getElementById('sel-model');
+      if (selModelEl) {
+        selModelEl.addEventListener('change', (e) => {
+          state.model = e.target.value;
+          fetchWeatherForSpot();
+          renderUI();
+        });
+      }
+
+      const btnPlayTl = document.getElementById('btn-play-tl');
+      if (btnPlayTl) {
+        btnPlayTl.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          togglePlayTimeline();
+        });
+      }
+
+      const btnFilters = document.getElementById('btn-filters');
+      if (btnFilters) {
+        btnFilters.addEventListener('click', () => {
+          state.filtersOpen = !state.filtersOpen;
+          renderUI();
+        });
+      }
+
+      document.querySelectorAll('.layer-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-layer');
+          if (k && k in state.layers) {
+            state.layers[k] = !state.layers[k];
+            drawOverlay(elapsedSec);
+            renderUI();
+          }
+        });
+      });
+
+      document.querySelectorAll('.hour-pill, .tbl-cell').forEach(el => {
+        el.addEventListener('click', () => {
+          const raw = el.getAttribute('data-hidx') || el.getAttribute('data-cellidx');
+          if (raw !== null) selectHour(parseInt(raw, 10) || 0);
+        });
+      });
+
+      function scrubChartAtClientX(svgEl, clientX) {
+        if (!svgEl || !state.hours.length) return;
+        const rect = svgEl.getBoundingClientRect();
+        if (!rect.width) return;
+        // Map clientX into the [10..350] active horizontal axis of viewBox 360
+        const vbX = ((clientX - rect.left) / rect.width) * 360;
+        const clampedAxisX = Math.max(10, Math.min(350, vbX));
+        const ratioH = (clampedAxisX - 10) / 340;
+        const targetHour = Math.max(0, Math.min(23, Math.round(ratioH * 23)));
+        const dayDate = svgEl.getAttribute('data-daydate') || activeDateKey;
+        const foundIdx = state.hours.findIndex(
+          item => (item.dateKey || String(item.time).slice(0, 10)) === dayDate &&
+            parseInt((item.hour || '00:00').slice(0, 2), 10) === targetHour
+        );
+        if (foundIdx >= 0) {
+          selectHour(foundIdx, true);
+        } else {
+          selectHour(Math.min(state.hours.length - 1, targetHour), true);
+        }
+      }
+
+      if (root && !root.dataset.delegatedBound) {
+        root.dataset.delegatedBound = '1';
+
+        root.addEventListener('pointerdown', (ev) => {
+          const svgEl = ev.target && ev.target.closest ? ev.target.closest('.egplm-chart-svg') : null;
+          if (svgEl) {
+            state._scrubbingSvg = svgEl;
+            scrubChartAtClientX(svgEl, ev.clientX);
+          }
+        });
+
+        window.addEventListener('pointermove', (ev) => {
+          if (state._scrubbingSvg && (ev.buttons > 0 || ev.pointerType === 'touch')) {
+            scrubChartAtClientX(state._scrubbingSvg, ev.clientX);
+          }
+        });
+
+        window.addEventListener('pointerup', () => {
+          state._scrubbingSvg = null;
+        });
+
+        root.addEventListener('click', (ev) => {
+          const svgEl = ev.target && ev.target.closest ? ev.target.closest('.egplm-chart-svg') : null;
+          if (svgEl) {
+            scrubChartAtClientX(svgEl, ev.clientX);
+            return;
+          }
+
+          const topBtn = ev.target && ev.target.closest ? ev.target.closest('[data-top-idx]') : null;
+          if (topBtn) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const tIdx = parseInt(topBtn.getAttribute('data-top-idx') || '', 10);
+            if (!Number.isNaN(tIdx) && tIdx >= 0 && tIdx < state.hours.length) {
+              selectHour(tIdx, true);
+            }
+            return;
+          }
+
+          const dayCard = ev.target && ev.target.closest ? ev.target.closest('[data-day-key]') : null;
+          if (dayCard) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const dk = dayCard.getAttribute('data-day-key');
+            if (dk) {
+              const curHH = (getActiveHour()?.hour || '12:00').slice(0, 2);
+              const itemsOnDay = state.hours
+                .map((item, idx) => ({ item, idx }))
+                .filter(x => (x.item.dateKey || String(x.item.time).slice(0, 10)) === dk);
+              if (itemsOnDay.length) {
+                const sameHour = itemsOnDay.find(x => (x.item.hour || '').slice(0, 2) === curHH);
+                const targetIdx = sameHour ? sameHour.idx : itemsOnDay[Math.min(itemsOnDay.length - 1, 12)].idx;
+                selectHour(targetIdx, true);
+              }
+            }
+            return;
+          }
+        });
+      }
+
+      document.querySelectorAll('.day-tab').forEach(el => {
+        el.addEventListener('click', () => {
+          const st = parseInt(el.getAttribute('data-dayjump') || '0', 10) || 0;
+          selectHour(st);
+        });
+      });
+
+      document.querySelectorAll('.sol-jump').forEach(el => {
+        el.addEventListener('click', () => {
+          const targetH = parseInt(el.getAttribute('data-jump-h') || '0', 10) || 0;
+          const matchIdx = state.hours.findIndex(
+            item => (item.dateKey || String(item.time).slice(0, 10)) === activeDateKey &&
+              parseInt(item.hour.slice(0, 2), 10) === targetH
+          );
+          if (matchIdx >= 0) selectHour(matchIdx);
+        });
+      });
+
+      const banner = document.getElementById('wind-banner');
+      if (banner) {
+        banner.addEventListener('click', () => {
+          state.windOpen = !state.windOpen;
+          renderUI();
+        });
+      }
+
+      const activePill = document.querySelector('#timeline-hours-track .hour-pill[data-selected="1"]');
+      const trackEl = document.getElementById('timeline-hours-track');
+      if (activePill && trackEl && !trackEl.dataset.userTouching) {
+        trackEl.dataset.userTouching = '0';
+        trackEl.addEventListener('pointerdown', () => { trackEl.dataset.userTouching = '1'; }, { passive: true });
+        trackEl.addEventListener('pointerup', () => { trackEl.dataset.userTouching = '0'; }, { passive: true });
+        trackEl.addEventListener('pointercancel', () => { trackEl.dataset.userTouching = '0'; }, { passive: true });
+        const targetScroll = Math.max(0, activePill.offsetLeft - (trackEl.clientWidth - activePill.offsetWidth) / 2);
+        trackEl.scrollTo({ left: targetScroll, behavior: 'auto' });
+      }
+
+      const hostEl = ensureMapHostInSlot();
+      canvas = document.getElementById('egplm-canvas');
+      if (!map) {
+        initMap();
+      } else {
+        const curCenter = map.getCenter();
+        const curZoom = map.getZoom();
+        if (hostEl && hostEl.firstChild !== map.getContainer()) {
+          // Re-attach existing Leaflet container cleanly without resetting zoom/center
+          const lCont = map.getContainer();
+          if (lCont && lCont.parentElement !== hostEl) {
+            hostEl.appendChild(lCont);
+          }
+        }
+        map.invalidateSize({ animate: false });
+        if (curCenter && typeof curZoom === 'number') {
+          map.setView(curCenter, curZoom, { animate: false });
+        }
+        syncMapMarker();
+      }
+    }
+
+    function bootApp() {
+      renderUI();
+      fetchWeatherForSpot();
+      if (getFirebaseSpotsEndpoint()) {
+        syncCloudSpots(true);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') {
+        stopPlayTimeline();
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        if (!state._userPickedHour && state.hours.length) {
+          state.selIdx = getRomeNowIdx(state.hours.map(x => x.time));
+          renderUI();
+        }
+        fetchWeatherForSpot();
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
