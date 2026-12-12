@@ -26,6 +26,12 @@
     }
     .egplm-spot-tip::before { border-top-color: rgba(56, 189, 248, 0.7) !important; }
   </style>
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EGPLM" />
+  <link id="egplm-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%23060d18'/%3E%3Ctext x='90' y='118' font-size='92' text-anchor='middle'%3E%F0%9F%A6%91%3C/text%3E%3C/svg%3E" />
+  <link id="egplm-manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22EGPLM%20%E2%80%94%20Eging%20%26%20Meteo%22%2C%22short_name%22%3A%22EGPLM%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23060d18%22%2C%22theme_color%22%3A%22%23060d18%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520192%2520192%27%253E%253Crect%2520width%3D%27192%27%2520height%3D%27192%27%2520rx%3D%2742%27%2520fill%3D%27%23060d18%27%2F%3E%253Ctext%2520x%3D%2796%27%2520y%3D%27126%27%2520font-size%3D%2798%27%2520text-anchor%3D%27middle%27%253E%25F0%259F%25A6%2591%253C%252Ftext%253E%253C%252Fsvg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
 </head>
 <body>
   <div id="root"></div>
@@ -494,7 +500,12 @@
       })(),
       _playTimer: null,
       _userPickedHour: false,
-      layers: { wind: true, bestSpots: false, bath: false, currents: false }
+      layers: { wind: true, bestSpots: false, bath: false, currents: false },
+      _deferredInstallPrompt: null,
+      _isStandalone: Boolean(
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true
+      )
     };
     state.selIdx = getRomeNowIdx(state.hours.map(h => h.time));
 
@@ -989,6 +1000,7 @@
       ]).then(([wd, rd, md]) => {
         if (reqId !== _fetchReqId) return;
         if (!wd || !wd.hourly || !Array.isArray(wd.hourly.time) || !wd.hourly.time.length) {
+          // Fallback automatico al modello best_match se il modello scelto risponde vuoto
           if (state.model !== 'best_match') {
             state.model = 'best_match';
             fetchWeatherForSpot();
@@ -1147,6 +1159,7 @@
         let maxW = -1;
         let peakWindH = g.items[0]?.h || null;
 
+        // Trova il cambiamento di vento più significativo della giornata (rotazione direzione o salto di intensità)
         let bestTransition = null;
         let bestTransitionWeight = 0;
 
@@ -1161,6 +1174,7 @@
             peakWindH = h;
           }
 
+          // Confronta finestra prima vs dopo entro 3-5 ore per individuare il momento esatto della svolta
           for (let step = 1; step <= 4 && i + step < g.items.length; step++) {
             const nextItem = g.items[i + step];
             const h2 = nextItem.h;
@@ -1181,6 +1195,7 @@
 
             if (weight > bestTransitionWeight) {
               bestTransitionWeight = weight;
+              // Punto centrale/svolta della transizione
               const turnItem = g.items[Math.min(g.items.length - 1, i + Math.ceil(step / 2))];
               bestTransition = {
                 kind,
@@ -1388,6 +1403,11 @@
                         ${state._cloudSyncing ? '⏳' : '↻ Sync'}
                       </button>
                     ` : ''}
+                    ${!state._isStandalone ? `
+                      <button id="btn-install-app" type="button" title="Installa l'app sul dispositivo" class="px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 font-bold">
+                        📲 Installa
+                      </button>
+                    ` : ''}
                   </div>
                 </div>
 
@@ -1432,6 +1452,7 @@
             </div>
 
             <main class="max-w-3xl mx-auto px-2 pt-2 space-y-2">
+              <!-- Riepilogo 4 Giorni compatto su 4 colonne -->
               <section class="bg-slate-900/85 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1.5">
                   <h2 class="text-[11px] font-bold uppercase text-slate-300">Riepilogo 4 Giorni · ${sp.name}</h2>
@@ -1475,6 +1496,7 @@
                 </div>
               </section>
 
+              <!-- Indice Cattura compatto -->
               <section class="bg-slate-900/85 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1.5">
                   <span class="text-[11px] font-bold uppercase text-slate-300">Attività Cefalopodi · ${cur.hour}</span>
@@ -1492,6 +1514,7 @@
                 </div>
               </section>
 
+              <!-- Grafico Maree 24h con punti di cambio marea ben evidenziati -->
               <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1 gap-1">
                   <div class="text-[11px] font-bold uppercase text-sky-300 truncate">🌊 Maree · ${tide.curPt.cm} cm · <span class="text-emerald-300">${tide.trend}</span></div>
@@ -1544,6 +1567,7 @@
                 </div>
               </section>
 
+              <!-- Grafico Onde 24h -->
               <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1">
                   <div class="text-[11px] font-bold uppercase text-teal-300">〰️ Onde · ${cur.wave} m · ${cur.wavePeriod} s</div>
@@ -1585,6 +1609,7 @@
                 </div>
               </section>
 
+              <!-- Grafico Solunari 24h con lunee e fasce cliccabili -->
               <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
                 <div class="flex justify-between items-center mb-1 gap-1">
                   <div class="text-[11px] font-bold uppercase text-amber-300 truncate">${tide.phaseEmoji} Lunee & Solunari · ${tide.phaseName} (${tide.illum}%)</div>
@@ -1648,6 +1673,7 @@
                 </div>
               </section>
 
+              <!-- Tabella Oraria ultra-compatta (12+ ore visibili, icona + numero squid, freccia direzione vento) -->
               <section class="bg-slate-900/85 border border-slate-800 rounded-xl overflow-hidden">
                 <div class="px-2 py-1.5 border-b border-slate-800 flex items-center gap-1 overflow-x-auto no-scrollbar">
                   <span class="text-[10px] font-bold uppercase text-slate-300 mr-1 shrink-0">Dettaglio Orario</span>
@@ -1691,6 +1717,7 @@
                 </div>
               </section>
 
+              <!-- FAQ a fine pagina sotto la tabella -->
               <section id="egplm-faq" class="bg-slate-900/85 border border-slate-800 rounded-xl p-2.5 space-y-2">
                 <div class="flex justify-between items-center border-b border-slate-800 pb-1.5">
                   <h2 class="text-[11px] font-bold uppercase text-sky-300">❓ FAQ · Come funziona EGPLM</h2>
@@ -1719,10 +1746,13 @@
                   </details>
                 </div>
               </section>
+
             </main>
           </div>
         </div>
       `;
+
+
 
       const inpCustomName = document.getElementById('inp-custom-name');
       if (inpCustomName) {
@@ -1787,6 +1817,31 @@
         btnToggleCloud.addEventListener('click', () => {
           state._cloudOpen = !state._cloudOpen;
           renderUI();
+        });
+      }
+
+      const btnInstallApp = document.getElementById('btn-install-app');
+      if (btnInstallApp) {
+        btnInstallApp.addEventListener('click', () => {
+          if (state._deferredInstallPrompt && typeof state._deferredInstallPrompt.prompt === 'function') {
+            const promptEvt = state._deferredInstallPrompt;
+            state._deferredInstallPrompt = null;
+            promptEvt.prompt();
+            promptEvt.userChoice.then((choice) => {
+              if (choice && choice.outcome === 'accepted') {
+                state._spotStatusMsg = 'Installazione avviata.';
+              } else {
+                state._spotStatusMsg = 'Installazione annullata: puoi riprovare in qualsiasi momento.';
+              }
+              renderUI();
+            });
+          } else {
+            const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+            state._spotStatusMsg = isIos
+              ? 'Su iPhone/iPad: tocca Condividi (quadrato con freccia) e poi "Aggiungi a Home".'
+              : 'Dal menu del browser (⋮ in alto a destra) scegli "Installa app" o "Aggiungi a schermata Home".';
+            renderUI();
+          }
         });
       }
 
@@ -1905,6 +1960,7 @@
         if (!svgEl || !state.hours.length) return;
         const rect = svgEl.getBoundingClientRect();
         if (!rect.width) return;
+        // Map clientX into the [10..350] active horizontal axis of viewBox 360
         const vbX = ((clientX - rect.left) / rect.width) * 360;
         const clampedAxisX = Math.max(10, Math.min(350, vbX));
         const ratioH = (clampedAxisX - 10) / 340;
@@ -2026,6 +2082,7 @@
         const curCenter = map.getCenter();
         const curZoom = map.getZoom();
         if (hostEl && hostEl.firstChild !== map.getContainer()) {
+          // Re-attach existing Leaflet container cleanly without resetting zoom/center
           const lCont = map.getContainer();
           if (lCont && lCont.parentElement !== hostEl) {
             hostEl.appendChild(lCont);
@@ -2046,6 +2103,19 @@
         syncCloudSpots(true);
       }
     }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      state._deferredInstallPrompt = e;
+      renderUI();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      state._deferredInstallPrompt = null;
+      state._isStandalone = true;
+      state._spotStatusMsg = 'App installata sul dispositivo.';
+      renderUI();
+    });
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', bootApp);
