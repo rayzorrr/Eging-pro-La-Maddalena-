@@ -1,0 +1,19 @@
+{
+  "name": "EGPLM — Eging & Meteo",
+  "short_name": "EGPLM",
+  "description": "Previsioni vento, maree, solunari e punti eging",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060d18",
+  "theme_color": "#060d18",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
