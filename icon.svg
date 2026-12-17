@@ -1,11 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b192e"/>
+    <linearGradient id="bgNavy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1b33"/>
       <stop offset="100%" stop-color="#060d18"/>
     </linearGradient>
+    <linearGradient id="jigGrad" x1="0" y1="0.2" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="45%" stop-color="#38bdf8"/>
+      <stop offset="80%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="keelGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="210" fill="none" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="10"/>
-  <text x="256" y="328" font-size="250" text-anchor="middle">🦑</text>
+  <rect width="512" height="512" rx="116" fill="url(#bgNavy)"/>
+  <circle cx="256" cy="256" r="208" fill="none" stroke="#38bdf8" stroke-opacity="0.24" stroke-width="8"/>
+  <path d="M128 182 Q245 156 368 188" fill="none" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+  <path d="M154 334 Q265 352 372 322" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="88" cy="246" r="18" fill="none" stroke="#e2e8f0" stroke-width="10"/>
+  <line x1="106" y1="246" x2="122" y2="246" stroke="#e2e8f0" stroke-width="9" stroke-linecap="round"/>
+  <path d="M120 246 C168 194, 282 192, 378 232 L398 246 L378 260 C282 298, 168 296, 120 246 Z" fill="url(#jigGrad)" stroke="#e0f2fe" stroke-width="4.5"/>
+  <path d="M190 220 L212 246 L190 272 M224 216 L246 246 L224 276 M258 216 L280 246 L258 276 M292 220 L314 246 L292 272" fill="none" stroke="#060d18" stroke-opacity="0.28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="156" cy="234" r="19" fill="#060d18" stroke="#bae6fd" stroke-width="5"/>
+  <circle cx="158" cy="234" r="10" fill="#38bdf8"/>
+  <circle cx="162" cy="229" r="4.5" fill="#ffffff"/>
+  <path d="M174 274 L216 274 L205 304 L182 302 Z" fill="url(#keelGrad)" stroke="#f8fafc" stroke-width="3.5" stroke-linejoin="round"/>
+  <g stroke="#f1f5f9" stroke-width="6.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="398" y1="246" x2="438" y2="246"/>
+    <path d="M412 246 C420 206, 442 198, 452 214"/>
+    <path d="M412 246 C420 286, 442 294, 452 278"/>
+    <path d="M432 246 C440 215, 456 210, 464 222"/>
+    <path d="M432 246 C440 277, 456 282, 464 270"/>
+  </g>
 </svg>

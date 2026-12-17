@@ -1,7 +1,7 @@
 {
   "name": "EGPLM — Eging & Meteo",
   "short_name": "EGPLM",
-  "description": "Previsioni vento, maree, solunari e punti eging",
+  "description": "Previsioni vento, precipitazioni, maree, solunari e punti eging",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

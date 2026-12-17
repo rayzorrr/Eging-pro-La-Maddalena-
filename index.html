@@ -526,6 +526,55 @@
       return Math.round(((Math.atan2(dLng, dLat) * 180) / Math.PI + 360) % 360);
     }
 
+    const COMPUTED_CANDIDATE_SPOTS = [
+      { id: 'calc-porto-massimo', name: 'Porto Massimo (LM)', lat: 41.2248, lng: 9.4182, openFacingDeg: 35, hasShorelineFacing: true },
+      { id: 'calc-nido-aquila', name: "Nido d'Aquila (LM)", lat: 41.2368, lng: 9.3924, openFacingDeg: 325, hasShorelineFacing: true },
+      { id: 'calc-cala-bacco', name: 'Cala Baccà (LM)', lat: 41.2286, lng: 9.3862, openFacingDeg: 315, hasShorelineFacing: true },
+      { id: 'calc-villaggio-piras', name: 'Villaggio Piras (LM)', lat: 41.2096, lng: 9.3928, openFacingDeg: 220, hasShorelineFacing: true },
+      { id: 'calc-bassa-trinita', name: 'Bassa Trinità (LM)', lat: 41.2342, lng: 9.3765, openFacingDeg: 295, hasShorelineFacing: true },
+      { id: 'calc-spalmatore', name: 'Spalmatore (LM)', lat: 41.2062, lng: 9.4095, openFacingDeg: 175, hasShorelineFacing: true },
+      { id: 'calc-porto-palma', name: 'Porto Palma (Caprera)', lat: 41.2098, lng: 9.4545, openFacingDeg: 255, hasShorelineFacing: true },
+      { id: 'calc-centro-velico', name: 'Centro Velico (Caprera)', lat: 41.1935, lng: 9.4668, openFacingDeg: 245, hasShorelineFacing: true }
+    ];
+
+    function buildTopSpotOfDay(activeSp, targetDateKey) {
+      const candidates = [...(state.customSpots || []), ...COMPUTED_CANDIDATE_SPOTS];
+      if (!candidates.length) return null;
+      const dayItems = state.hours
+        .map((h, idx) => ({ h, idx }))
+        .filter(x => (x.h.dateKey || String(x.h.time).slice(0, 10)) === targetDateKey);
+      const pool = dayItems.length ? dayItems : state.hours.slice(0, 24).map((h, idx) => ({ h, idx }));
+      if (!pool.length) return null;
+
+      let bestEntry = null;
+      let bestScore = -Infinity;
+
+      for (const s of candidates) {
+        for (const { h, idx } of pool) {
+          const tideInfo = calcTideSolunar(h.time);
+          const ev = evaluateCephalopodConditions(h, s, tideInfo);
+          const gustVal = h.gust || h.wind;
+          const gustPenalty = Math.max(0, gustVal - h.wind) >= 8 ? -5 : 0;
+          const windComfort = h.wind <= 14 ? 8 : (h.wind < 19 ? 3 : -14);
+          const waveComfort = h.wave <= 0.8 ? 5 : (h.wave > 1.2 ? -12 : 0);
+          const totalScore = ev.squid + windComfort + waveComfort + gustPenalty;
+          if (totalScore > bestScore) {
+            bestScore = totalScore;
+            bestEntry = {
+              spot: s,
+              bestIdx: idx,
+              hourStr: h.hour || '--:--',
+              squid: ev.squid,
+              stars: ev.stars,
+              wind: h.wind,
+              dirLabel: degToCompass(h.dir)
+            };
+          }
+        }
+      }
+      return bestEntry;
+    }
+
     function getActiveSpot() {
       if (state.customPin && Number.isFinite(state.customPin.lat) && Number.isFinite(state.customPin.lng)) {
         const facing = inferFacingFromBridge(state.customPin.lat, state.customPin.lng);
@@ -990,15 +1039,19 @@
       const sp = getActiveSpot();
       const prevTime = getActiveHour()?.time || null;
       const windModel = state.model || 'meteofrance_seamless';
-      const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,is_day&daily=sunrise,sunset&wind_speed_unit=kn&timezone=Europe%2FRome&forecast_days=4&models=${windModel}`;
-      const rainConsensusUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=precipitation_probability,precipitation,weather_code&timezone=Europe%2FRome&forecast_days=4&models=best_match`;
+      const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=temperature_2m,precipitation_probability,precipitation,rain,showers,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,is_day&daily=sunrise,sunset&wind_speed_unit=kn&timezone=Europe%2FRome&forecast_days=4&models=${windModel}`;
+      const rainConsensusUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=precipitation_probability,precipitation,rain,showers,weather_code&timezone=Europe%2FRome&forecast_days=4&models=best_match`;
+      const rainIconUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=precipitation_probability,precipitation&timezone=Europe%2FRome&forecast_days=4&models=icon_seamless`;
+      const rainEcmwfUrl = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lng}&hourly=precipitation_probability,precipitation&timezone=Europe%2FRome&forecast_days=4&models=ecmwf_ifs025`;
       const mUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${sp.lat}&longitude=${sp.lng}&hourly=wave_height,wave_period,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&timezone=Europe%2FRome&forecast_days=4`;
 
       Promise.all([
         fetchJsonWithRetry(wUrl, 2, 8000),
-        fetchJsonWithRetry(rainConsensusUrl, 1, 7000),
+        fetchJsonWithRetry(rainConsensusUrl, 2, 7000),
+        fetchJsonWithRetry(rainIconUrl, 1, 7000),
+        fetchJsonWithRetry(rainEcmwfUrl, 1, 7000),
         fetchJsonWithRetry(mUrl, 1, 7000)
-      ]).then(([wd, rd, md]) => {
+      ]).then(([wd, rd, idIcon, idEcmwf, md]) => {
         if (reqId !== _fetchReqId) return;
         if (!wd || !wd.hourly || !Array.isArray(wd.hourly.time) || !wd.hourly.time.length) {
           // Fallback automatico al modello best_match se il modello scelto risponde vuoto
@@ -1039,25 +1092,60 @@
           const currKn = (typeof rawCurr === 'number' && !Number.isNaN(rawCurr))
             ? Number((Math.max(0, rawCurr) * 1.94384).toFixed(2))
             : Number((0.12 + Math.min(0.45, windVal * 0.012)).toFixed(2));
-          const rainIdxByTime = new Map();
-          if (rd && rd.hourly && Array.isArray(rd.hourly.time)) {
-            rd.hourly.time.forEach((rt, rIdx) => {
-              rainIdxByTime.set(String(rt).slice(0, 13), rIdx);
-            });
-          }
-          const rIdx = rainIdxByTime.has(tPrefix) ? rainIdxByTime.get(tPrefix) : i;
-          const windMm = typeof wd.hourly.precipitation?.[i] === 'number' ? wd.hourly.precipitation[i] : 0;
-          const consMm = typeof rd?.hourly?.precipitation?.[rIdx] === 'number' ? rd.hourly.precipitation[rIdx] : windMm;
-          const mm = Number(Math.max(windMm, consMm).toFixed(1));
+          const buildLookup = (hourlyObj) => {
+            const mp = new Map();
+            if (hourlyObj && Array.isArray(hourlyObj.time)) {
+              hourlyObj.time.forEach((rt, idx) => mp.set(String(rt).slice(0, 13), idx));
+            }
+            return mp;
+          };
+          const rLookup = buildLookup(rd?.hourly);
+          const iLookup = buildLookup(idIcon?.hourly);
+          const eLookup = buildLookup(idEcmwf?.hourly);
 
-          const windProb = typeof wd.hourly.precipitation_probability?.[i] === 'number' ? wd.hourly.precipitation_probability[i] : 0;
-          const consProb = typeof rd?.hourly?.precipitation_probability?.[rIdx] === 'number' ? rd.hourly.precipitation_probability[rIdx] : windProb;
-          const blendedProb = Math.round(windProb * 0.35 + consProb * 0.65);
-          const rainProb = blendedProb > 0 ? blendedProb : (mm >= 0.1 ? 35 : 0);
+          const rIdx = rLookup.has(tPrefix) ? rLookup.get(tPrefix) : i;
+          const iIdx = iLookup.has(tPrefix) ? iLookup.get(tPrefix) : i;
+          const eIdx = eLookup.has(tPrefix) ? eLookup.get(tPrefix) : i;
+
+          const mmSamples = [
+            typeof wd.hourly.precipitation?.[i] === 'number' ? Math.max(0, wd.hourly.precipitation[i]) : null,
+            typeof rd?.hourly?.precipitation?.[rIdx] === 'number' ? Math.max(0, rd.hourly.precipitation[rIdx]) : null,
+            typeof idIcon?.hourly?.precipitation?.[iIdx] === 'number' ? Math.max(0, idIcon.hourly.precipitation[iIdx]) : null,
+            typeof idEcmwf?.hourly?.precipitation?.[eIdx] === 'number' ? Math.max(0, idEcmwf.hourly.precipitation[eIdx]) : null
+          ].filter(v => v !== null);
+
+          const sortedMm = [...mmSamples].sort((a, b) => a - b);
+          const medianMm = sortedMm.length
+            ? (sortedMm.length % 2 === 1
+                ? sortedMm[Math.floor(sortedMm.length / 2)]
+                : (sortedMm[sortedMm.length / 2 - 1] + sortedMm[sortedMm.length / 2]) / 2)
+            : 0;
+          const maxMm = sortedMm.length ? sortedMm[sortedMm.length - 1] : 0;
+          // Blend median consensus (65%) with peak model signal (35%) so genuine localized showers aren't hidden while single-hour glitches are damped
+          const mm = Number((medianMm * 0.65 + maxMm * 0.35).toFixed(1));
+
+          const probSamples = [
+            typeof wd.hourly.precipitation_probability?.[i] === 'number' ? wd.hourly.precipitation_probability[i] : null,
+            typeof rd?.hourly?.precipitation_probability?.[rIdx] === 'number' ? rd.hourly.precipitation_probability[rIdx] : null,
+            typeof idIcon?.hourly?.precipitation_probability?.[iIdx] === 'number' ? idIcon.hourly.precipitation_probability[iIdx] : null,
+            typeof idEcmwf?.hourly?.precipitation_probability?.[eIdx] === 'number' ? idEcmwf.hourly.precipitation_probability[eIdx] : null
+          ].filter(v => v !== null && !Number.isNaN(v));
+
+          const avgProb = probSamples.length
+            ? Math.round(probSamples.reduce((acc, v) => acc + v, 0) / probSamples.length)
+            : 0;
+          const maxProb = probSamples.length ? Math.round(Math.max(...probSamples)) : 0;
+          const blendedProb = probSamples.length ? Math.round(avgProb * 0.6 + maxProb * 0.4) : 0;
+          const rainProb = Math.max(0, Math.min(100, blendedProb > 0 ? blendedProb : (mm >= 0.2 ? 45 : (mm >= 0.1 ? 25 : 0))));
+
+          const wetModelsCount = mmSamples.filter(v => v >= 0.1).length;
+          const rainConfidence = mmSamples.length >= 3 && (wetModelsCount === mmSamples.length || wetModelsCount === 0)
+            ? 'Alta'
+            : (mmSamples.length >= 2 ? 'Media' : 'Base');
 
           const windCode = wd.hourly.weather_code?.[i];
           const consCode = rd?.hourly?.weather_code?.[rIdx];
-          const resolvedCode = (typeof consCode === 'number' && consCode >= 51)
+          const resolvedCode = (mm >= 0.2 && (typeof consCode === 'number' && consCode >= 51))
             ? consCode
             : (typeof windCode === 'number' ? windCode : (consCode ?? 1));
 
@@ -1070,6 +1158,7 @@
             temp: Math.round(wd.hourly.temperature_2m?.[i] ?? 15),
             rainProb,
             rainMm: mm,
+            rainConfidence,
             wind: windVal,
             gust: gustVal,
             dir: (() => {
@@ -1359,7 +1448,7 @@
                   </button>
                   <div class="flex-1 min-w-0 flex items-center justify-between gap-1 text-[10px] tabular-nums">
                     <span class="font-bold text-sky-300 uppercase truncate">${cur.day} · ${cur.hour}</span>
-                    <span class="text-slate-400 hidden sm:inline">${cur.pressure} hPa</span>
+                    <span class="font-bold ${(cur.rainProb >= 30 || cur.rainMm >= 0.1) ? 'text-sky-300' : 'text-slate-400'} truncate">💧 ${cur.rainProb}% · ${cur.rainMm.toFixed(1)}mm</span>
                     <span class="text-emerald-300 font-bold truncate">${cur.wind} kn · raff. ${cur.gust} kn ${degToCompass(cur.dir)}</span>
                   </div>
                 </div>
@@ -1370,9 +1459,11 @@
                     const colHex = windHexForKn(h.wind);
                     const isDayStart = i === 0 || (state.hours[i - 1] && state.hours[i - 1].dateKey !== h.dateKey);
                     const dayTag = i === 0 ? 'Oggi' : h.day.split(' ')[0];
+                    const hasRain = (h.rainProb >= 25 || h.rainMm >= 0.1);
                     return `
-                      <button data-hidx="${i}" data-selected="${isSel ? '1' : '0'}" type="button" class="hour-pill relative shrink-0 w-8 flex flex-col items-center justify-end text-[9.5px] tabular-nums transition ${isDayStart && i > 0 ? 'border-l border-sky-400/35 pl-0.5' : ''}">
+                      <button data-hidx="${i}" data-selected="${isSel ? '1' : '0'}" type="button" title="${h.hour} · Pioggia ${h.rainProb}% (${h.rainMm.toFixed(1)}mm)" class="hour-pill relative shrink-0 w-8 flex flex-col items-center justify-end text-[9.5px] tabular-nums transition ${isDayStart && i > 0 ? 'border-l border-sky-400/35 pl-0.5' : ''}">
                         <span class="text-[7.5px] font-extrabold uppercase leading-none mb-0.5 ${isDayStart ? 'text-amber-300' : 'opacity-0 select-none'}">${isDayStart ? dayTag : '·'}</span>
+                        <span class="h-2.5 leading-none text-[7.5px] font-black ${hasRain ? 'text-sky-300' : 'opacity-0 select-none'}">${hasRain ? (h.rainMm >= 0.1 ? h.rainMm.toFixed(1) : '💧') : '·'}</span>
                         <span class="leading-none px-1 py-0.5 rounded-md ${isSel ? 'bg-sky-400 text-slate-950 font-black shadow-[0_0_10px_rgba(56,189,248,0.75)] text-[10.5px]' : 'text-slate-300/85 hover:text-white font-semibold'}">${h.hour.slice(0, 2)}</span>
                         <span class="w-full h-[4px] block mt-1 ${isSel ? 'bg-sky-300' : ''}" style="background:${isSel ? '#7dd3fc' : colHex}"></span>
                       </button>
@@ -1391,6 +1482,16 @@
 
             <div class="max-w-3xl mx-auto px-2 pt-2">
               <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-2 flex flex-col gap-1.5 text-[10px]">
+                ${(() => {
+                  const topDaySpot = buildTopSpotOfDay(sp, activeDateKey);
+                  if (!topDaySpot) return '';
+                  return `
+                    <button id="btn-top-day-spot" data-top-spot-id="${topDaySpot.spot.id}" data-top-spot-idx="${topDaySpot.bestIdx}" type="button" title="Tocca per aprire lo spot top del giorno (${topDaySpot.hourStr})" class="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/35 text-left transition">
+                      <span class="text-[9.5px] font-bold text-amber-200 truncate">🏆 Top Spot del giorno: <b class="text-white">${topDaySpot.spot.name}</b></span>
+                      <span class="text-[9px] font-extrabold text-amber-300 tabular-nums shrink-0">${topDaySpot.stars}🦑 · ${topDaySpot.hourStr} · ${topDaySpot.wind}kn ${topDaySpot.dirLabel}</span>
+                    </button>
+                  `;
+                })()}
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="font-bold text-slate-100 shrink-0">📌 Punti (${state.customSpots.length})</span>
@@ -1689,6 +1790,17 @@
                         ['Ora', ({ h }) => `<b class="text-white">${h.hour.slice(0, 2)}</b>`],
                         ['Eging', ({ h }) => `<span class="font-bold text-sky-300">${evaluateCephalopodConditions(h, sp, tide).stars}🦑</span>`],
                         ['Meteo', ({ h }) => iconWeather(h.code, !h.isDay, parseInt(h.hour.slice(0, 2), 10) || 0)],
+                        ['Pioggia', ({ h }) => {
+                          const activeRain = h.rainProb >= 25 || h.rainMm >= 0.1;
+                          return activeRain
+                            ? `<div class="leading-tight"><div class="font-extrabold text-sky-300">${h.rainProb}%</div><div class="text-[7.5px] text-sky-200/90">${h.rainMm.toFixed(1)}</div></div>`
+                            : `<span class="text-slate-500">0%</span>`;
+                        }],
+                        ['Affid.', ({ h }) => {
+                          const c = h.rainConfidence || 'Media';
+                          const cls = c === 'Alta' ? 'text-emerald-300' : (c === 'Media' ? 'text-amber-300' : 'text-slate-400');
+                          return `<span class="text-[7.5px] font-bold ${cls}">${c === 'Alta' ? '✓✓' : (c === 'Media' ? '✓' : '·')}</span>`;
+                        }],
                         ['Vento', ({ h }) => {
                           const rgb = windRgbForKn(h.wind);
                           const hex = windHexForKn(h.wind);
@@ -1807,6 +1919,37 @@
           state.savePinOpen = false;
           state._customSpotName = '';
           if (!getAllSpots().some(s => s.id === state.spotId)) state.spotId = state.customSpots[0]?.id || 'default-map-center';
+          syncMapMarker();
+          renderUI();
+          fetchWeatherForSpot();
+        });
+      }
+
+      const btnTopDaySpot = document.getElementById('btn-top-day-spot');
+      if (btnTopDaySpot) {
+        btnTopDaySpot.addEventListener('click', () => {
+          const targetSpotId = btnTopDaySpot.getAttribute('data-top-spot-id') || '';
+          const targetIdx = parseInt(btnTopDaySpot.getAttribute('data-top-spot-idx') || '0', 10) || 0;
+          const allSaved = getAllSpots();
+          const matchedSaved = allSaved.find(s => s.id === targetSpotId);
+          const matchedComputed = COMPUTED_CANDIDATE_SPOTS.find(s => s.id === targetSpotId);
+          if (matchedSaved) {
+            state.customPin = null;
+            state.savePinOpen = false;
+            state.spotId = matchedSaved.id;
+            saveActiveSpotId(matchedSaved.id);
+          } else if (matchedComputed) {
+            state.customPin = {
+              lat: matchedComputed.lat,
+              lng: matchedComputed.lng,
+              name: matchedComputed.name
+            };
+            state.spotId = 'custom-pin';
+            state.savePinOpen = false;
+          }
+          state.selIdx = Math.max(0, Math.min(state.hours.length - 1, targetIdx));
+          state._userPickedHour = true;
+          stopPlayTimeline();
           syncMapMarker();
           renderUI();
           fetchWeatherForSpot();
